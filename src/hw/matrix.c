@@ -7,8 +7,6 @@
 #include "hw.h"
 #include "gpio.h"
 
-#if HAS_MATRIX
-
 static const pin_t COLS[UAKB_COLS] = COLUMN_PINS;
 
 #define ROW_MASK    (0x1Fu << ROW_FIRST_PIN)
@@ -110,13 +108,3 @@ static void exti_clear_columns(void)
 void EXTI0_1_IRQHandler(void)  { exti_clear_columns(); }
 void EXTI2_3_IRQHandler(void)  { exti_clear_columns(); }
 void EXTI4_15_IRQHandler(void) { exti_clear_columns(); }
-
-#else
-
-void matrix_init(void) {}
-uint64_t matrix_read(void) { return 0; }
-void matrix_prepare_sleep(void) {}
-bool matrix_any_column_low(void) { return false; }
-void matrix_after_wake(void) {}
-
-#endif

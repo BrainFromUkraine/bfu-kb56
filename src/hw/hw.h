@@ -35,12 +35,4 @@ void     power_idle(uint32_t now);
 void     boot_early_check(void);
 void     boot_enter_system_bootloader(void);
 
-/* uart_log.c (Nucleo only) */
-void     log_init(void);
-void     log_str(const char *s);
-
-/* demo.c (Nucleo only) */
-void     demo_init(void);
-uint64_t demo_raw(uint32_t now);
-
 #endif

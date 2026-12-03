@@ -64,7 +64,7 @@ void (*const g_vectors[16 + 32])(void) = {
     SysTick_Handler,
     /* device interrupts 0..31 (RM0444 vector table) */
     WWDG_IRQHandler,                    /*  0 */
-    0,                                  /*  1 PVD (not on G030/G071 value line use) */
+    0,                                  /*  1 PVD (not used on the G030 value line) */
     RTC_TAMP_IRQHandler,                /*  2 */
     FLASH_IRQHandler,                   /*  3 */
     RCC_IRQHandler,                     /*  4 */

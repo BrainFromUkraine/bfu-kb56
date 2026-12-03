@@ -20,7 +20,6 @@ void power_init(void)
 #endif
 }
 
-#if HAS_MATRIX
 static bool may_stop(uint32_t now)
 {
     return (g_app.config & UAKB_CFG_SLEEP)
@@ -31,14 +30,8 @@ static bool may_stop(uint32_t now)
         && (uint32_t)(now - g_app.last_activity_ms) >= IDLE_BEFORE_STOP_MS;
 }
 
-#endif
-
 void power_idle(uint32_t now)
 {
-#if !HAS_MATRIX
-    (void)now;
-    __WFI();                                    /* test build: never enters Stop */
-#else
     if (!may_stop(now)) {
         __WFI();                                /* Sleep until the next 1 ms tick or I2C */
         return;
@@ -65,5 +58,4 @@ void power_idle(uint32_t now)
 
     matrix_after_wake();
     g_app.last_activity_ms = g_ms;              /* stay awake at least 100 ms */
-#endif
 }

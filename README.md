@@ -12,8 +12,6 @@ and `ʼ` included. No scan codes, no layout tables on the host.
 ![MCU: STM32G030](https://img.shields.io/badge/MCU-STM32G030-03234B.svg)
 ![Bus: I2C](https://img.shields.io/badge/bus-I2C%20100%2F400%20kHz-2ea44f.svg)
 
-![BFU-KB56 browser simulator](docs/img/simulator.png)
-
 </div>
 
 ## Features
@@ -28,8 +26,8 @@ and `ʼ` included. No scan codes, no layout tables on the host.
 - **Field-updatable:** one I2C command switches to the STM32 ROM bootloader, so firmware can be updated without a
   programmer. The bootloader lives in ROM, and SWD always remains as a fallback.
 - **Bare-metal firmware:** plain C11 on CMSIS, no HAL, ≈ 7 KB of flash.
-- **Thoroughly tested:** host-side unit tests, Renode emulation of the real firmware image and a browser
-  simulator built from the same source.
+- **Tested:** 810 unit-test checks cover all 56 keys in every layer, modifiers, the FIFO, registers and
+  commands, run with AddressSanitizer and UBSan on every commit.
 
 ## Quick start
 
@@ -96,7 +94,6 @@ On AVR boards the `Wire` buffer is 32 bytes, so read at most 4 events at a time.
 |---|---|
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | I2C protocol v1.0: transactions, registers, event format, FIFO, commands, key map |
 | [docs/HARDWARE.md](docs/HARDWARE.md) | Connector pinout, solder jumpers, wiring, SWD programming, power figures |
-| [docs/TESTING.md](docs/TESTING.md) | How the firmware is tested and how to run the tests |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 
 ## Building
@@ -113,24 +110,18 @@ CMake and (for flashing) [STM32CubeProgrammer](https://www.st.com/en/development
 and add them to `PATH`.
 
 ```sh
-cmake --preset keyboard && cmake --build --preset keyboard   # BFU-KB56 board (STM32G030K6)
-cmake --preset nucleo   && cmake --build --preset nucleo     # NUCLEO-G071RB test build
+cmake --preset keyboard && cmake --build --preset keyboard
 ```
 
-Output:
-
-| Target | Files |
-|---|---|
-| Keyboard | `build/keyboard/bfu-kb56.{elf,hex,bin}` |
-| NUCLEO-G071RB | `build/nucleo/bfu-kb56-nucleo-g071rb.{elf,hex,bin}` |
+The firmware is written to `build/keyboard/bfu-kb56.{elf,hex,bin}`.
 
 The CMake option `-DDEBUG_KEEP_SWD_IN_STOP=ON` keeps the debug port alive in Stop mode (handy for debugging, at
 the cost of a higher sleep current).
 
 ## Flashing
 
-Connect an ST-LINK to the SWD pads on the back of the board (pinout and NUCLEO-as-programmer instructions in
-[docs/HARDWARE.md](docs/HARDWARE.md#swd-pads-j2--programming)), then either:
+Connect an ST-LINK to the SWD pads on the back of the board (pinout, and how to use a NUCLEO board as the
+programmer, in [docs/HARDWARE.md](docs/HARDWARE.md#swd-pads-j2--programming)), then either:
 
 ```sh
 cmake --build --preset keyboard --target flash        # OpenOCD
@@ -144,78 +135,14 @@ STM32_Programmer_CLI -c port=SWD mode=UR -w build/keyboard/bfu-kb56.hex -v -rst
 
 Both connect under reset, so the firmware's sleep mode does not interfere.
 
-## Try it without the board
-
-### NUCLEO-G071RB test build
-
-The `nucleo` preset turns a NUCLEO-G071RB into a stand-in keyboard, so you can develop a host driver before you
-have the hardware:
-
-1. Keep the CN2 jumpers fitted (they are removed only when the NUCLEO is used as a programmer for the keyboard)
-   and connect the NUCLEO over USB.
-2. `cmake --build --preset nucleo --target flash`, or drag the `.bin` onto the `NOD_G071RB` drive.
-3. Open the ST-LINK virtual COM port at **115200 8N1** to see a log line for every event.
-4. Press the blue **B1 USER** button: the firmware "types" `Привіт, BFU! ʼ₴ Ґ⏎`, exercising Shift, layout
-   switching, the apostrophe, the hryvnia sign, Fn + Shift and Enter. LED LD4 shows the UA layout.
-5. Connect it to an ESP32 (all 3.3 V): D15 (PB8) → SCL, D14 (PB9) → SDA, D2 (PA10) → INT, GND → GND.
-   Add 4.7 kΩ pull-ups to 3.3 V on SDA and SCL. The address is 0x5E.
-
-### Browser simulator
-
-[`tools/simulator`](tools/simulator) compiles the unmodified keyboard logic from `src/app` to WebAssembly and
-runs it next to a model of an ESP32 host, with a live view of the FIFO, registers, INT line and I2C traffic.
-
-```sh
-cd tools/simulator
-python3 build.py        # needs clang with the wasm32 target and wasm-ld (LLVM 15+)
-node test_sim.cjs       # simulator self-test
-```
-
-The result is a single self-contained file that works offline, `tools/simulator/dist/bfu-kb56-simulator.html`.
-
 ## Testing
 
 ```sh
-make -C tests                                                    # unit tests, ASan + UBSan
-RENODE=/path/to/renode python3 tests/renode/run_renode_tests.py  # both firmware images in Renode
-RENODE=/path/to/renode python3 tests/renode_full/run_full.py     # full-system emulation
+make -C tests          # needs only a C compiler; runs with AddressSanitizer and UBSan
 ```
 
 The unit tests check all 56 keys in every layer against independently written expectations, plus modifiers,
-Caps Lock, auto-repeat, FIFO overflow, interrupted FIFO reads, registers and commands. The full-system emulation
-runs the real keyboard `.elf` on Renode with models of the STM32G030 peripherals, the key matrix (diodes and
-contact bounce) and an ESP32 host on the I2C bus, including sleep and wake-up. Details in
-[docs/TESTING.md](docs/TESTING.md).
-
-## Repository layout
-
-```
-src/app/          hardware-independent keyboard logic (also built for the PC and WebAssembly)
-  protocol.h        registers, event format, special codes
-  app.c             debounce, modifiers, Caps Lock, auto-repeat, registers, FIFO reads
-  keymap.c          UA / EN / Fn layout tables
-  fifo.c utf8.c
-src/hw/           STM32G0 drivers (CMSIS, no HAL)
-  board.h           pin maps for both targets
-  matrix.c          matrix scan and sleep preparation
-  i2c_slave.c       interrupt-driven I2C1 slave and the INT line
-  power.c           Stop 1 entry and exit
-  boot.c            jump to the system bootloader
-  led.c             UA LED and backlight PWM
-  startup.c main.c
-  demo.c uart_log.c   NUCLEO only: demo phrase and event log
-ld/               linker scripts (G030K6, G071RB)
-tests/            unit tests, Renode tests and full-system emulation
-tools/simulator/  browser simulator (WebAssembly)
-third_party/      Arm CMSIS Core and ST CMSIS Device G0
-docs/             protocol, hardware guide, testing
-```
-
-## Roadmap
-
-- Raspberry Pi: Python library and a system service that turns BFU-KB56 into a regular Linux keyboard (uinput)
-- Firmware updates from Raspberry Pi over I2C (ST system bootloader, stm32flash)
-- Host library for ESP32 (Arduino framework and ESP-IDF)
+Caps Lock, auto-repeat, FIFO overflow, interrupted FIFO reads, registers and commands.
 
 ## Contributing
 
@@ -226,7 +153,7 @@ first.
 
 | Part | License |
 |---|---|
-| Firmware, tests and tools | [Apache License 2.0](LICENSE) |
+| Firmware and tests | [Apache License 2.0](LICENSE) |
 | Documentation in `docs/`, including the protocol specification | [CC BY 4.0](LICENSES/CC-BY-4.0.txt) |
 | `third_party/` (Arm CMSIS, ST CMSIS Device G0) | Apache License 2.0, see the license files in each directory |
 

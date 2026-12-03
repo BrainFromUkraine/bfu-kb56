@@ -19,14 +19,13 @@ Please open an issue and include:
 
    ```sh
    cmake --preset keyboard && cmake --build --preset keyboard
-   cmake --preset nucleo   && cmake --build --preset nucleo
    make -C tests
    ```
 
-   If you change the I2C, power or matrix code, please also run the Renode tests
-   (see [docs/TESTING.md](docs/TESTING.md)). The CI runs all of them on every pull request.
+   The CI runs both on every pull request. If you change the I2C, power or matrix code, please also test it on
+   a real board and say how in the pull request.
 4. Add or update tests for behaviour you change. Logic in `src/app` must stay hardware-independent so that it
-   keeps building for the PC tests and the WebAssembly simulator.
+   keeps building for the PC unit tests.
 5. Follow the existing style: C11, 4-space indentation, no dynamic memory, no vendor HAL, warnings are errors.
 6. Changes to the wire protocol need a matching update of [docs/PROTOCOL.md](docs/PROTOCOL.md) and must stay
    backward compatible within protocol version 1.x.

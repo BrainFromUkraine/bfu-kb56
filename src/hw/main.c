@@ -75,12 +75,9 @@ int main(void)
 {
     gpio_clock_on();
     app_init(&g_app);
-    log_init();
-    log_str("\r\nBFU-KB56 fw " FW_VERSION " on " BOARD_NAME "\r\n");
 
     matrix_init();
     led_init();
-    demo_init();
     power_init();
     i2c_slave_init(read_address());
     led_update();
@@ -92,22 +89,13 @@ int main(void)
         if (s_tick) {
             s_tick = 0;
             const uint32_t now = g_ms;
-            const uint64_t raw = HAS_MATRIX ? matrix_read() : demo_raw(now);
+            const uint64_t raw = matrix_read();
             app_tick(&g_app, raw, now);
             app_lock();
             int_pin_update();
             app_unlock();
             led_update();
             handle_pending();
-#if HAS_UART_LOG
-            static uint8_t s_full_logged;
-            if (fifo_count(&g_app.fifo) >= UAKB_FIFO_DEPTH && !s_full_logged) {
-                s_full_logged = 1;
-                log_str("FIFO full (16 events): read them over I2C, new events are dropped\r\n");
-            } else if (fifo_count(&g_app.fifo) < UAKB_FIFO_DEPTH) {
-                s_full_logged = 0;
-            }
-#endif
         }
         power_idle(g_ms);
     }

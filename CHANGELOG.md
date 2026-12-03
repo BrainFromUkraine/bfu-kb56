@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Removed
+
+- The NUCLEO-G071RB stand-in build (`nucleo` preset, demo phrase and UART event log). The keyboard firmware
+  is functionally unchanged; it only loses the unused start-up banner string.
+- The Renode emulation tests and the browser simulator, which were internal development tools. The unit tests
+  remain and run in CI.
+
 ## [1.0.1] - 2026-10-25
 
 First public release.

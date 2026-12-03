@@ -4,4 +4,3 @@ build/
 tests/test_app
 __pycache__/
 *.pyc
-tools/simulator/dist/
