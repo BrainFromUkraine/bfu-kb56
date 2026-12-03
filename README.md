@@ -12,6 +12,8 @@ and `ʼ` included. No scan codes, no layout tables on the host.
 ![MCU: STM32G030](https://img.shields.io/badge/MCU-STM32G030-03234B.svg)
 ![Bus: I2C](https://img.shields.io/badge/bus-I2C%20100%2F400%20kHz-2ea44f.svg)
 
+<img src="docs/img/bfu-kb56-esp32.jpg" alt="BFU-KB56 in a 3D-printed case with the backlight on, connected to an ESP32-S3, next to a bare board" width="760" />
+
 </div>
 
 ## Features
@@ -32,6 +34,23 @@ and `ʼ` included. No scan codes, no layout tables on the host.
 - **Bare-metal firmware:** plain C11 on CMSIS, no HAL, ≈ 7 KB of flash.
 - **Tested:** 810 unit-test checks cover all 56 keys in every layer, modifiers, the FIFO, registers and
   commands, run with AddressSanitizer and UBSan on every commit.
+
+## The board
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/img/bfu-kb56-top.jpg" alt="Top of the board: 57 switches with a white LED under each" /></td>
+    <td width="33%"><img src="docs/img/bfu-kb56-bottom.jpg" alt="Back of the board: STM32G030, J1 connector, SWD pads J2 and jumpers" /></td>
+    <td width="33%"><img src="docs/img/bfu-kb56-backlight.jpg" alt="BFU-KB56 in the dark with the backlight on" /></td>
+  </tr>
+  <tr>
+    <td align="center">Top: 56 keys (Space has two switches), a white LED under each</td>
+    <td align="center">Back: STM32G030, J1, SWD pads and jumpers, with the pinout printed</td>
+    <td align="center">Backlight on, with 3D-printed keycaps and case</td>
+  </tr>
+</table>
+
+Board size 100 × 50 mm, four M2 holes. Connector, jumpers and power figures: [docs/HARDWARE.md](docs/HARDWARE.md).
 
 ## Quick start
 

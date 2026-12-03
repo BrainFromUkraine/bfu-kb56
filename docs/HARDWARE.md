@@ -8,6 +8,11 @@ Everything you need to connect, configure and flash the BFU-KB56 keyboard module
 > The board design files (schematic, PCB layout, BOM) are not part of this repository.
 > This guide documents the board's external interface only.
 
+![Back of the BFU-KB56 rev G board: J1 connector, SWD pads J2, jumpers JP1 to JP4](img/bfu-kb56-bottom.jpg)
+
+*Back of the board (rev G): host connector J1 at the top, SWD pads J2 at the bottom, jumpers JP1–JP4 and the
+pinout printed next to them.*
+
 ## At a glance
 
 | | |
