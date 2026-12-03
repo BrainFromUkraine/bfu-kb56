@@ -120,8 +120,8 @@ the cost of a higher sleep current).
 
 ## Flashing
 
-Connect an ST-LINK to the SWD pads on the back of the board (pinout, and how to use a NUCLEO board as the
-programmer, in [docs/HARDWARE.md](docs/HARDWARE.md#swd-pads-j2--programming)), then either:
+Connect an ST-LINK to the SWD pads on the back of the board (pinout in
+[docs/HARDWARE.md](docs/HARDWARE.md#swd-pads-j2--programming)), then either:
 
 ```sh
 cmake --build --preset keyboard --target flash        # OpenOCD

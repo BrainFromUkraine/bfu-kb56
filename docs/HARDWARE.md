@@ -82,26 +82,7 @@ Five 2.54 mm pads on the back, for a pogo-pin clip or test probes:
 | 4 | NRST |
 | 5 | GND |
 
-### Using a NUCLEO board as the programmer
-
-Any ST-LINK works. The on-board ST-LINK/V2-1 of a **NUCLEO-G071RB** is convenient:
-
-1. Remove **both CN2 jumpers** on the NUCLEO. This disconnects the ST-LINK from its own STM32 so it acts as an
-   external programmer.
-2. Connect NUCLEO **CN4** (SWD) to the keyboard's **J2**:
-
-   | NUCLEO CN4 | Keyboard J2 |
-   |---|---|
-   | 1 VDD_TARGET | 1 3V3 |
-   | 2 SWCLK | 3 SWCLK |
-   | 3 GND | 5 GND |
-   | 4 SWDIO | 2 SWDIO |
-   | 5 NRST | 4 NRST |
-   | 6 SWO | — |
-
-3. Power the keyboard through J1 (3.3–5 V), or connect the NUCLEO's **3V3** pin (Arduino power header) to pad J2-1.
-   CN4 VDD_TARGET only senses the target voltage; it does not power the board.
-4. Flash as described in the [README](../README.md#flashing).
+Connect any ST-LINK programmer to these pads and flash as described in the [README](../README.md#flashing).
 
 Both OpenOCD and STM32CubeProgrammer connect **under reset** (NRST), so the firmware's sleep mode does not get in
 the way. If NRST is not connected, power the keyboard while holding any key and start flashing immediately.

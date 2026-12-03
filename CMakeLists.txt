@@ -34,7 +34,7 @@ add_custom_command(TARGET ${TARGET}.elf POST_BUILD
   COMMAND ${CMAKE_OBJCOPY} -O ihex ${TARGET}.elf ${TARGET}.hex
   COMMAND ${CMAKE_SIZE} ${TARGET}.elf)
 
-# flash target: any ST-LINK (e.g. the on-board ST-LINK of a NUCLEO board), connect under reset
+# flash target: any ST-LINK, connect under reset
 add_custom_target(flash
   COMMAND openocd -f interface/stlink.cfg -f target/stm32g0x.cfg
           -c "reset_config srst_only srst_nogate connect_assert_srst"
