@@ -83,7 +83,8 @@ Five 2.54 mm pads on the back, for a pogo-pin clip or test probes:
 | 4 | NRST |
 | 5 | GND |
 
-Connect any ST-LINK programmer to these pads and flash as described in the [README](../README.md#flashing).
+Connect an ST-LINK, or an ESP32-S3 with the [flasher sketch](../tools/esp32-flasher), to these pads and flash as
+described in the [README](../README.md#updating-the-firmware).
 
 Both OpenOCD and STM32CubeProgrammer connect **under reset** (NRST), so the firmware's sleep mode does not get in
 the way. If NRST is not connected, power the keyboard while holding any key and start flashing immediately.
@@ -93,6 +94,9 @@ the way. If NRST is not connected, power the keyboard while holding any key and 
 Writing `[0x20, 0xB0, 0xA5]` restarts the keyboard into the STM32 ROM bootloader, which accepts new firmware over
 I2C (ST AN4221 protocol). The bootloader lives in ROM and cannot be erased, so the keyboard cannot be bricked: in
 the worst case it can always be re-flashed over SWD. See [PROTOCOL.md](PROTOCOL.md#bootloader).
+
+The [ESP32-S3 flasher](../tools/esp32-flasher) does the whole update through J1 (command `u`): jump, erase,
+write, verify and start, in about 3 seconds.
 
 ## Power consumption
 

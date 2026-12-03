@@ -3,4 +3,5 @@
 build/
 tests/test_app
 __pycache__/
+tools/esp32-flasher/firmware.h
 *.pyc

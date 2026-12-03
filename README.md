@@ -26,8 +26,9 @@ and `ʼ` included. No scan codes, no layout tables on the host.
 - **Per-key backlight** (board rev G): 57 white LEDs, one under every key. Fn + ☀: tap to switch on or off, hold to
   dim or brighten.
 - **Low power:** Stop mode when idle (≈ 12 µA), wake-up on any key or on the host addressing the keyboard.
-- **Field-updatable:** one I2C command switches to the STM32 ROM bootloader, so firmware can be updated without a
-  programmer. The bootloader lives in ROM, and SWD always remains as a fallback.
+- **Field-updatable:** one I2C command switches to the STM32 ROM bootloader, so the firmware can be updated
+  through J1 with any ESP32-S3 board and the included [flasher sketch](tools/esp32-flasher). The bootloader lives
+  in ROM, and SWD always remains as a fallback.
 - **Bare-metal firmware:** plain C11 on CMSIS, no HAL, ≈ 7 KB of flash.
 - **Tested:** 810 unit-test checks cover all 56 keys in every layer, modifiers, the FIFO, registers and
   commands, run with AddressSanitizer and UBSan on every commit.
@@ -116,12 +117,22 @@ and add them to `PATH`.
 cmake --preset keyboard && cmake --build --preset keyboard
 ```
 
-The firmware is written to `build/keyboard/bfu-kb56.{elf,hex,bin}`.
+The firmware is written to `build/keyboard/bfu-kb56.{elf,hex,bin}`. The build also writes
+`tools/esp32-flasher/firmware.h`, the same image for the ESP32-S3 flasher.
 
 The CMake option `-DDEBUG_KEEP_SWD_IN_STOP=ON` keeps the debug port alive in Stop mode (handy for debugging, at
 the cost of a higher sleep current).
 
-## Flashing
+## Updating the firmware
+
+### With an ESP32-S3
+
+[`tools/esp32-flasher`](tools/esp32-flasher) is an Arduino sketch for any ESP32-S3 board. It updates the keyboard
+through the J1 connector alone, over I2C, in about 3 seconds: wire it like a normal host, upload the sketch and send
+`u` in the Serial Monitor. It can also program a blank chip over the SWD pads and check every key.
+See [its README](tools/esp32-flasher/README.md) for the wiring and commands.
+
+### With an ST-LINK (SWD)
 
 Connect an ST-LINK to the SWD pads on the back of the board (pinout in
 [docs/HARDWARE.md](docs/HARDWARE.md#swd-pads-j2--programming)), then either:
@@ -156,7 +167,7 @@ first.
 
 | Part | License |
 |---|---|
-| Firmware and tests | [Apache License 2.0](LICENSE) |
+| Firmware, tests and the ESP32-S3 flasher | [Apache License 2.0](LICENSE) |
 | Documentation in `docs/`, including the protocol specification | [CC BY 4.0](LICENSES/CC-BY-4.0.txt) |
 | `third_party/` (Arm CMSIS, ST CMSIS Device G0) | Apache License 2.0, see the license files in each directory |
 

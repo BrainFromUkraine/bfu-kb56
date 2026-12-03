@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- ESP32-S3 flasher (`tools/esp32-flasher`): an Arduino sketch that updates the keyboard through J1 over I2C,
+  programs a blank chip over SWD and checks every key. The keyboard build writes its `firmware.h`.
+
 ### Removed
 
 - The NUCLEO-G071RB stand-in build (`nucleo` preset, demo phrase and UART event log). The keyboard firmware

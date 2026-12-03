@@ -29,10 +29,18 @@ target_compile_options(${TARGET}.elf PRIVATE ${CPU_FLAGS} -std=c11 -Os -g3
 target_link_options(${TARGET}.elf PRIVATE ${CPU_FLAGS} -T${LDSCRIPT} -nostartfiles
   -specs=nano.specs -specs=nosys.specs -Wl,--gc-sections -Wl,-Map=${TARGET}.map -Wl,--print-memory-usage)
 
+# Firmware version, for the ESP32-S3 flasher's firmware.h
+file(STRINGS src/app/protocol.h FW_VERSION_LINE REGEX "^#define FW_VERSION ")
+string(REGEX REPLACE ".*\"(.*)\".*" "\\1" FW_VERSION "${FW_VERSION_LINE}")
+
 add_custom_command(TARGET ${TARGET}.elf POST_BUILD
   COMMAND ${CMAKE_OBJCOPY} -O binary ${TARGET}.elf ${TARGET}.bin
   COMMAND ${CMAKE_OBJCOPY} -O ihex ${TARGET}.elf ${TARGET}.hex
-  COMMAND ${CMAKE_SIZE} ${TARGET}.elf)
+  COMMAND ${CMAKE_SIZE} ${TARGET}.elf
+  COMMAND ${CMAKE_COMMAND} -DBIN=${TARGET}.bin -DVERSION=${FW_VERSION}
+          -DOUT=${CMAKE_CURRENT_SOURCE_DIR}/tools/esp32-flasher/firmware.h
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/esp32-flasher/firmware_h.cmake
+  VERBATIM)
 
 # flash target: any ST-LINK, connect under reset
 add_custom_target(flash
