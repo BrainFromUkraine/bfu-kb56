@@ -94,35 +94,35 @@ static const char *UA_TXT[5][12] = {
     { "ʼ","1","2","3","4","5","6","7","8","9","0","\b" },
     { "й","ц","у","к","е","н","г","ш","щ","з","х","ї" },
     { "ф","і","в","а","п","р","о","л","д","ж","є","\n" },
-    { NULL,"я","ч","с","м","и","т","ь","б","ю",".",NULL },
+    { NULL,"я","ч","с","м","и","т","ь","б","ю",NULL,"." },
     { NULL,NULL,NULL,NULL,NULL," ",NULL,NULL,NULL,NULL,NULL,NULL },
 };
 static const char *UA_S_TXT[5][12] = {
     { "₴","!","\"","№",";","%",":","?","*","(",")","\b" },
     { "Й","Ц","У","К","Е","Н","Г","Ш","Щ","З","Х","Ї" },
     { "Ф","І","В","А","П","Р","О","Л","Д","Ж","Є","\n" },
-    { NULL,"Я","Ч","С","М","И","Т","Ь","Б","Ю",",",NULL },
+    { NULL,"Я","Ч","С","М","И","Т","Ь","Б","Ю",NULL,"," },
     { NULL,NULL,NULL,NULL,NULL," ",NULL,NULL,NULL,NULL,NULL,NULL },
 };
 static const char *EN_TXT[5][12] = {
     { "`","1","2","3","4","5","6","7","8","9","0","\b" },
     { "q","w","e","r","t","y","u","i","o","p","[","]" },
     { "a","s","d","f","g","h","j","k","l",";","'","\n" },
-    { NULL,"z","x","c","v","b","n","m",",",".","/",NULL },
+    { NULL,"z","x","c","v","b","n","m",",",".",NULL,"/" },
     { NULL,NULL,NULL,NULL,NULL," ",NULL,NULL,NULL,NULL,NULL,NULL },
 };
 static const char *EN_S_TXT[5][12] = {
     { "~","!","@","#","$","%","^","&","*","(",")","\b" },
     { "Q","W","E","R","T","Y","U","I","O","P","{","}" },
     { "A","S","D","F","G","H","J","K","L",":","\"","\n" },
-    { NULL,"Z","X","C","V","B","N","M","<",">","?",NULL },
+    { NULL,"Z","X","C","V","B","N","M","<",">",NULL,"?" },
     { NULL,NULL,NULL,NULL,NULL," ",NULL,NULL,NULL,NULL,NULL,NULL },
 };
 static const char *FN_TXT[5][12] = {
     { "\x1b",NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,"\x7f" },
     { "\t","-","_","=","+","~","ґ","[","]","{","}","\\" },
     { "!","@","#","$","%","^","&","*","(",")","\"",NULL },
-    { NULL,"`","|","/","?",":",";","'","<",">",",",NULL },
+    { NULL,"`","|","/","?",":",";","'","<",">",NULL,"," },
     { NULL,NULL,NULL,NULL,NULL," ",NULL,NULL,NULL,NULL,NULL,NULL },
 };
 
@@ -167,11 +167,11 @@ static void check_special(uint64_t keys, uint8_t code, const char *what)
 static void test_specials(void)
 {
     reset();
-    check_special(K(3, 11), UAKB_SP_UP, "Up");
+    check_special(K(3, 10), UAKB_SP_UP, "Up");
     check_special(K(4, 9), UAKB_SP_LEFT, "Left");
     check_special(K(4, 10), UAKB_SP_DOWN, "Down");
     check_special(K(4, 11), UAKB_SP_RIGHT, "Right");
-    check_special(K(4, 0) | K(3, 11), UAKB_SP_PGUP, "Fn+Up=PgUp");
+    check_special(K(4, 0) | K(3, 10), UAKB_SP_PGUP, "Fn+Up=PgUp");
     check_special(K(4, 0) | K(4, 9), UAKB_SP_HOME, "Fn+Left=Home");
     check_special(K(4, 0) | K(4, 10), UAKB_SP_PGDN, "Fn+Down=PgDn");
     check_special(K(4, 0) | K(4, 11), UAKB_SP_END, "Fn+Right=End");
@@ -219,13 +219,97 @@ static void test_lang_caps_light(void)
     check_text("caps EN ;", 2, 9, 0, ";");                  /* not a letter */
     A.lang_ua = 1; A.caps = 0;
 
-    check_special(K(4, 0) | K(4, 3), UAKB_SP_LIGHT, "Fn+UA=Light");
-    CHECK(read_reg(UAKB_REG_BACKLIGHT) == 64, "backlight step 1 = 64");
-    check_special(K(4, 0) | K(4, 3), UAKB_SP_LIGHT, "Light");
-    check_special(K(4, 0) | K(4, 3), UAKB_SP_LIGHT, "Light");
-    CHECK(read_reg(UAKB_REG_BACKLIGHT) == 255, "backlight step 3 = 255");
-    check_special(K(4, 0) | K(4, 3), UAKB_SP_LIGHT, "Light");
-    CHECK(read_reg(UAKB_REG_BACKLIGHT) == 0, "backlight wraps to 0");
+    check_special(K(4, 0) | K(4, 3), UAKB_SP_LIGHT, "Fn+UA tap = Light");
+    CHECK(read_reg(UAKB_REG_BACKLIGHT) == 128, "tap from off: on at the default level (128), got %u", read_reg(UAKB_REG_BACKLIGHT));
+    check_special(K(4, 0) | K(4, 3), UAKB_SP_LIGHT, "Light tap 2");
+    CHECK(read_reg(UAKB_REG_BACKLIGHT) == 0, "second tap: off");
+    CHECK(A.lang_ua == 1, "Fn+UA does not switch the language");
+}
+
+/* hold the keys for ms milliseconds, recording the backlight duty every millisecond */
+static uint8_t trace[4000];
+static int events_during;
+static void hold_keys(uint64_t keys, unsigned ms_)
+{
+    events_during = 0;
+    for (unsigned i = 0; i < ms_; i++) {
+        app_tick(&A, keys, now++);
+        trace[i] = A.backlight;
+    }
+    events_during = fifo_count(&A.fifo);
+}
+
+static void test_backlight_hold(void)
+{
+    const uint64_t FL = K(4, 0) | K(4, 3);
+    uint8_t ev[8];
+    reset();
+
+    /* 1. hold from off: nothing for 400 ms, then a monotonic ramp 1 .. 255 in ~2 s, then it stays */
+    hold_keys(FL, 3200);
+    CHECK(events_during == 0, "no event while the key is held (%d)", events_during);
+    CHECK(trace[5 + 398] == 0, "still off just before 400 ms");
+    CHECK(trace[5 + 401] == 1, "ramp starts at the lowest level (duty 1), got %u", trace[5 + 401]);
+    int distinct = 1, mono = 1;
+    for (int i = 1; i < 3200; i++) {
+        if (trace[i] < trace[i - 1]) mono = 0;
+        if (trace[i] != trace[i - 1]) distinct++;
+    }
+    CHECK(mono, "ramp up never steps down");
+    CHECK(distinct == 64, "0 + 63 brightness levels seen, got %d", distinct);
+    int t255 = -1;
+    for (int i = 0; i < 3200; i++) if (trace[i] == 255 && t255 < 0) t255 = i;
+    CHECK(t255 > 2350 && t255 < 2450, "full brightness ~2 s after the ramp starts (at %d ms)", t255);
+    CHECK(trace[3199] == 255, "stays at 255 while still held");
+    run(0, 20);
+    CHECK(read_event(ev) && ev[5] == UAKB_SP_LIGHT, "one Light event on release");
+    CHECK(!read_event(ev), "only one event");
+    CHECK(read_reg(UAKB_REG_BACKLIGHT) == 255, "255 kept after release");
+
+    /* 2. the next hold goes the other way and stops at the lowest level, never off */
+    hold_keys(FL, 3200);
+    mono = 1;
+    for (int i = 1; i < 3200; i++) if (trace[i] > trace[i - 1]) mono = 0;
+    CHECK(mono, "second hold only dims");
+    CHECK(trace[3199] == 1, "dimming stops at duty 1, not off (got %u)", trace[3199]);
+    run(0, 20); drain();
+
+    /* 3. tap = off, tap = back on at the remembered (lowest) level */
+    tap(FL); drain();
+    CHECK(A.backlight == 0, "tap: off");
+    tap(FL); drain();
+    CHECK(A.backlight == 1, "tap: on at the remembered level 1, got %u", A.backlight);
+
+    /* 4. third hold brightens again; a short hold (< 400 ms) is a tap */
+    hold_keys(FL, 400 + 5 + 32 * 10 + 10);
+    CHECK(A.backlight > 1 && A.backlight <= 16, "brightens from 1 (got %u)", A.backlight);
+    run(0, 20); drain();
+    hold_keys(FL, 300);
+    run(0, 20); drain();
+    CHECK(A.backlight == 0, "a 300 ms press is a tap (off)");
+
+    /* 5. host write: the key continues from the host value */
+    write_reg(UAKB_REG_BACKLIGHT, 100);
+    CHECK(A.backlight == 100, "host write applied as is");
+    tap(FL); drain();
+    CHECK(A.backlight == 0, "tap after host write: off");
+    tap(FL); drain();
+    CHECK(A.backlight == 99, "back on at the level closest to 100 (99), got %u", A.backlight);
+    write_reg(UAKB_REG_BACKLIGHT, 0);
+    tap(FL); drain();
+    CHECK(A.backlight == 99, "host off keeps the remembered level");
+
+    /* 6. busy while held (no Stop), the hold does not auto-repeat */
+    write_reg(UAKB_REG_CONFIG, UAKB_CFG_DEFAULT | UAKB_CFG_REPEAT);
+    hold_keys(FL, 1500);
+    CHECK(app_busy(&A), "busy while the backlight key is held");
+    CHECK(events_during == 0, "no repeat events from the backlight key");
+    run(0, 20); drain();
+
+    /* 7. the language key alone still switches the language, untouched by the hold logic */
+    tap(K(4, 3)); drain();
+    CHECK(A.lang_ua == 0, "UA key alone: language");
+    CHECK(A.bl_hold_pos == -1, "no backlight hold pending");
 }
 
 static void test_apostrophe(void)
@@ -261,6 +345,74 @@ static void test_debounce(void)
     /* bouncing release: 2 ms open, 1 ms closed, then open */
     run(0, 2); run(K(1, 0), 1); run(0, 20);
     CHECK(fifo_count(&A.fifo) == 1, "bounce on release must not create a second press");
+}
+
+/* Space is two switches in parallel under one long cap. Holding one half and pressing the other rocks the cap
+ * and opens both switches for a few ms: that must not become release + press (1.1.1). */
+static void test_space_rocking(void)
+{
+    const uint64_t SP = K(4, 5);
+    uint8_t ev[8];
+    reset();
+    write_reg(UAKB_REG_CONFIG, UAKB_CFG_DEFAULT | UAKB_CFG_RELEASES);
+    run(SP, DEBOUNCE_MS);
+    CHECK(fifo_count(&A.fifo) == 1, "space press counts after %u ms, as every key", DEBOUNCE_MS);
+    run(SP, 300);
+    for (unsigned gap = 1; gap < 30; gap += 3) {                   /* rocking gaps 1 .. 28 ms */
+        run(0, gap); run(SP, 40);
+    }
+    run(SP, 400);                                                   /* held 300 + ~740 ms in all: repeats */
+    unsigned presses = 0, releases = 0, repeats = 0;
+    while (fifo_count(&A.fifo)) {
+        read_event(ev);
+        presses += ev[0] == UAKB_EV_PRESS; releases += ev[0] == UAKB_EV_RELEASE; repeats += ev[0] == UAKB_EV_REPEAT;
+    }
+    CHECK(presses == 1 && releases == 0, "rocking gaps under %u ms: one press, no release (got %u / %u)", SPACE_RELEASE_MS, presses, releases);
+    CHECK(repeats >= 10, "auto-repeat keeps running through the rocking (got %u)", repeats);
+    /* a real release: 30 ms open, nothing at all before it (no repeat after the finger lifted) */
+    drain();
+    run(0, SPACE_RELEASE_MS - 1);
+    CHECK(fifo_count(&A.fifo) == 0, "nothing in the %u ms before the release counts (got %u events)", SPACE_RELEASE_MS, fifo_count(&A.fifo));
+    run(0, 1);
+    read_event(ev);
+    CHECK(fifo_count(&A.fifo) == 0 && ev[0] == UAKB_EV_RELEASE && ev[1] == UAKB_KEYCODE(4, 5), "release at %u ms", SPACE_RELEASE_MS);
+    /* every release moment over a whole repeat period, at the default and the fastest rate: no repeat after lifting */
+    for (unsigned rate = 1; rate <= UAKB_REPEAT_RATE_DEFAULT; rate += UAKB_REPEAT_RATE_DEFAULT - 1) {
+        write_reg(UAKB_REG_REPEAT_RATE, (uint8_t)rate);
+        unsigned late = 0;
+        for (unsigned held = 520; held < 620; held++) {
+            drain();
+            run(SP, held);
+            drain();
+            run(0, SPACE_RELEASE_MS + 5);
+            while (fifo_count(&A.fifo)) { read_event(ev); late += ev[0] == UAKB_EV_REPEAT; }
+            run(0, 20);
+        }
+        CHECK(late == 0, "rate %u0 ms: no repeat after Space is lifted, 100 release moments (got %u)", rate, late);
+        late = 0;
+        for (unsigned held = 520; held < 620; held++) {               /* same for a letter (5 ms release) */
+            drain();
+            run(K(1, 1), held);
+            drain();
+            run(0, DEBOUNCE_MS + 5);
+            while (fifo_count(&A.fifo)) { read_event(ev); late += ev[0] == UAKB_EV_REPEAT; }
+            run(0, 20);
+        }
+        CHECK(late == 0, "rate %u0 ms: no repeat after a letter is lifted (got %u)", rate, late);
+    }
+    write_reg(UAKB_REG_REPEAT_RATE, UAKB_REPEAT_RATE_DEFAULT);
+    drain();
+    /* typing space twice fast (60 ms up between) still gives two spaces */
+    run(SP, 60); run(0, 60); run(SP, 60); run(0, 60);
+    presses = 0;
+    while (fifo_count(&A.fifo)) { read_event(ev); presses += ev[0] == UAKB_EV_PRESS; }
+    CHECK(presses == 2, "two fast space taps = two spaces (got %u)", presses);
+    /* other keys are unchanged: a 6 ms gap on a letter is a release + a new press */
+    run(K(1, 1), 40); run(0, DEBOUNCE_MS + 1); run(K(1, 1), 40); run(0, 40);
+    presses = 0;
+    while (fifo_count(&A.fifo)) { read_event(ev); presses += ev[0] == UAKB_EV_PRESS; }
+    CHECK(presses == 2, "letter keys keep the 5 ms release (got %u)", presses);
+    write_reg(UAKB_REG_CONFIG, UAKB_CFG_DEFAULT);
 }
 
 static void test_repeat_and_release(void)
@@ -468,9 +620,11 @@ int main(void)
     test_layers();
     test_specials();
     test_lang_caps_light();
+    test_backlight_hold();
     test_apostrophe();
     test_modifiers_in_event();
     test_debounce();
+    test_space_rocking();
     test_repeat_and_release();
     test_fifo_i2c_semantics();
     test_registers();

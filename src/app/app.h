@@ -15,6 +15,14 @@
 #include "keymap.h"
 
 #define DEBOUNCE_MS     5u
+/* Space: a press counts after 5 ms as usual, a release only after 30 ms with both switches open.
+ * The long cap rocks when the second half is pressed while the first is held, which opens both
+ * switches for a few ms; without this that reads as release + press (an extra space). */
+#define SPACE_RELEASE_MS 30u
+#define BL_LEVELS       64u             /* 0 = off, 1..63 */
+#define BL_LEVEL_DEFAULT 46u            /* duty 128 = 50 % */
+#define BL_HOLD_MS      400u            /* longer than this = hold (ramp) instead of tap */
+#define BL_STEP_MS      32u             /* 62 steps x 32 ms = full range in ~2 s */
 
 typedef enum { PENDING_NONE = 0, PENDING_RESET, PENDING_BOOTLOADER } pending_t;
 
@@ -36,8 +44,17 @@ typedef struct {
     volatile uint8_t repeat_delay;
     volatile uint8_t repeat_rate;
     volatile uint8_t led_mode;
-    volatile uint8_t backlight;
+    volatile uint8_t backlight;         /* PWM duty actually applied (register 0x0A) */
     volatile uint8_t overflow;
+
+    /* backlight key (Fn + sun): tap = on/off, hold = ramp, direction alternates per hold */
+    uint8_t  bl_level;                  /* remembered brightness, 1..BL_LEVELS-1 (perceptual) */
+    int8_t   bl_dir;                    /* +1 brighter / -1 dimmer for the next hold */
+    int16_t  bl_hold_pos;               /* key being held, -1 = none */
+    uint32_t bl_hold_t0;
+    uint32_t bl_next_step;
+    uint8_t  bl_ramping;
+    uint8_t  bl_mods;
 
     /* I2C transaction state (touched only from the I2C interrupt) */
     uint8_t  ptr;

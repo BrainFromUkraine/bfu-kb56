@@ -6,7 +6,13 @@
 
 #define BIT(pos)    (1ull << (pos))
 
-static const uint8_t LIGHT_STEPS[] = { 0, 64, 128, 255 };
+/* Perceptual brightness level -> PWM duty (gamma 2.2, strictly increasing, 63 -> 255) */
+static const uint8_t BL_DUTY[BL_LEVELS] = {
+      0,   1,   2,   3,   4,   5,   6,   7,   8,   9,  10,  11,  12,  13,  14,  15,
+     16,  17,  18,  19,  20,  23,  25,  28,  31,  33,  36,  40,  43,  46,  50,  54,
+     57,  61,  66,  70,  74,  79,  84,  89,  94,  99, 105, 110, 116, 122, 128, 134,
+    140, 147, 153, 160, 167, 174, 182, 189, 197, 205, 213, 221, 229, 238, 246, 255,
+};
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -49,14 +55,23 @@ static void emit_special(app_t *a, uint8_t pos, uint8_t mods, uint8_t code)
     emit(a, ev);
 }
 
-static uint8_t next_light(uint8_t cur)
+/* level that gives the duty closest to v (used when the host writes BACKLIGHT) */
+static uint8_t level_of(uint8_t v)
 {
-    for (unsigned i = 0; i < sizeof(LIGHT_STEPS); i++) {
-        if (cur < LIGHT_STEPS[i]) {
-            return LIGHT_STEPS[i];
+    uint8_t best = 1;
+    for (uint8_t l = 1; l < BL_LEVELS; l++) {
+        const int d = (int)BL_DUTY[l] - (int)v, db = (int)BL_DUTY[best] - (int)v;
+        if ((d < 0 ? -d : d) < (db < 0 ? -db : db)) {
+            best = l;
         }
     }
-    return LIGHT_STEPS[0];
+    return best;
+}
+
+static void bl_apply_level(app_t *a, uint8_t level)
+{
+    a->bl_level = level;
+    a->backlight = BL_DUTY[level];
 }
 
 static uint32_t ms(uint8_t ten_ms)
@@ -91,8 +106,11 @@ static void on_press(app_t *a, uint8_t pos, uint32_t now)
             return;
         }
         if (code == UAKB_SP_LIGHT) {
-            a->backlight = next_light(a->backlight);
-            emit_special(a, pos, mods, code);
+            /* decided on release (tap) or after BL_HOLD_MS (hold), see bl_tick / on_release */
+            a->bl_hold_pos = (int16_t)pos;
+            a->bl_hold_t0 = now;
+            a->bl_ramping = 0;
+            a->bl_mods = mods;
             return;
         }
     }
@@ -121,6 +139,18 @@ static void on_press(app_t *a, uint8_t pos, uint32_t now)
 
 static void on_release(app_t *a, uint8_t pos)
 {
+    if (a->bl_hold_pos == (int16_t)pos) {
+        a->bl_hold_pos = -1;
+        if (a->bl_ramping) {
+            a->bl_ramping = 0;
+            a->bl_dir = (int8_t)-a->bl_dir;             /* next hold goes the other way */
+        } else if (a->backlight) {
+            a->backlight = 0;                           /* tap: off, level is remembered */
+        } else {
+            bl_apply_level(a, a->bl_level);             /* tap: on at the remembered level */
+        }
+        emit_special(a, pos, a->bl_mods, UAKB_SP_LIGHT);
+    }
     if (pos == POS_SHIFT && a->caps_arm) {
         a->caps_arm = 0;
         a->caps = !a->caps;
@@ -152,6 +182,40 @@ void app_init(app_t *a)
     a->repeat_rate = UAKB_REPEAT_RATE_DEFAULT;
     a->led_mode = UAKB_LED_AUTO;
     a->expect_ptr = true;
+    a->bl_level = BL_LEVEL_DEFAULT;
+    a->bl_dir = -1;                     /* first hold while on dims; a hold from off always brightens */
+    a->bl_hold_pos = -1;
+}
+
+/* Hold of the backlight key: after BL_HOLD_MS the brightness moves one level every BL_STEP_MS
+ * and stops at the ends (level 1 .. BL_LEVELS-1). Starting from off it ramps up from level 1. */
+static void bl_tick(app_t *a, uint32_t now)
+{
+    if (a->bl_hold_pos < 0) {
+        return;
+    }
+    if (!a->bl_ramping) {
+        if ((int32_t)(now - a->bl_hold_t0) < (int32_t)BL_HOLD_MS) {
+            return;
+        }
+        a->bl_ramping = 1;
+        if (a->backlight == 0) {
+            a->bl_dir = 1;
+            bl_apply_level(a, 1);
+        }
+        a->bl_next_step = now + BL_STEP_MS;
+        a->last_activity_ms = now;
+        return;
+    }
+    if ((int32_t)(now - a->bl_next_step) < 0) {
+        return;
+    }
+    a->bl_next_step = now + BL_STEP_MS;
+    a->last_activity_ms = now;
+    const int next = (int)a->bl_level + a->bl_dir;
+    if (next >= 1 && next < (int)BL_LEVELS) {
+        bl_apply_level(a, (uint8_t)next);
+    }
 }
 
 static void debounce_key(app_t *a, uint8_t pos, uint64_t raw, uint32_t now)
@@ -162,7 +226,8 @@ static void debounce_key(app_t *a, uint8_t pos, uint64_t raw, uint32_t now)
         a->integ[pos] = 0;
         return;
     }
-    if (++a->integ[pos] < DEBOUNCE_MS) {
+    const uint8_t need = (!down && pos == POS_SPACE) ? SPACE_RELEASE_MS : DEBOUNCE_MS;
+    if (++a->integ[pos] < need) {
         return;
     }
     a->integ[pos] = 0;
@@ -201,9 +266,14 @@ void app_tick(app_t *a, uint64_t raw, uint32_t now)
         }
     }
 
+    bl_tick(a, now);
+
     if (a->repeat_pos >= 0) {
         if (!(a->config & UAKB_CFG_REPEAT)) {
             a->repeat_pos = -1;
+        } else if (!(raw & BIT(a->repeat_pos))) {
+            /* the key is open right now (its release is being debounced, or the Space cap rocks):
+             * no repeat until it is closed again, so no repeat ever follows the finger lifting */
         } else if ((int32_t)(now - a->repeat_due) >= 0) {
             uint8_t ev[UAKB_EVENT_SIZE];
             memcpy(ev, a->payload[a->repeat_pos], UAKB_EVENT_SIZE);
@@ -267,7 +337,12 @@ static void reg_write(app_t *a, uint8_t addr, uint8_t v)
     case UAKB_REG_REPEAT_RATE:  a->repeat_rate = v ? v : 1u; break;
     case UAKB_REG_LANG:         a->lang_ua = v ? 1u : 0u; break;
     case UAKB_REG_LED:          if (v <= UAKB_LED_ON) a->led_mode = v; break;
-    case UAKB_REG_BACKLIGHT:    a->backlight = v; break;
+    case UAKB_REG_BACKLIGHT:
+        a->backlight = v;
+        if (v) {
+            a->bl_level = level_of(v);      /* the key continues from what the host set */
+        }
+        break;
     default:                    break;          /* read-only or unused */
     }
 }

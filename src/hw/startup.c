@@ -11,6 +11,7 @@
 extern uint32_t _estack;
 extern uint32_t _sidata[], _sdata[], _edata[], _sbss[], _ebss[];
 int main(void);
+extern void (*const g_vectors[16 + 32])(void);
 
 void Reset_Handler(void);
 void Default_Handler(void);
@@ -100,6 +101,13 @@ void (*const g_vectors[16 + 32])(void) = {
 void Reset_Handler(void)
 {
     boot_early_check();
+
+    /* Started by the ST bootloader's Go command, system memory may still be mapped at 0x0:
+     * point the vector table at our own image in flash and map main flash back to 0x0. */
+    SCB->VTOR = (uint32_t)g_vectors;
+    RCC->APBENR2 |= RCC_APBENR2_SYSCFGEN;
+    (void)RCC->APBENR2;
+    SYSCFG->CFGR1 &= ~SYSCFG_CFGR1_MEM_MODE;
 
     /* linker-provided bounds, compared as addresses */
     const uintptr_t data_words = ((uintptr_t)_edata - (uintptr_t)_sdata) / 4u;

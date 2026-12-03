@@ -31,10 +31,10 @@
 
 #define UAKB_ID                 0x4Bu   /* 'K' */
 #define UAKB_VERSION_MAJOR      1u
-#define UAKB_VERSION_MINOR      0u
+#define UAKB_VERSION_MINOR      1u
 
 /* Firmware release (VER_MAJOR/VER_MINOR above are the protocol version) */
-#define FW_VERSION              "1.0.1"
+#define FW_VERSION              "1.1.1"
 
 /* STATUS bits */
 #define UAKB_STATUS_LANG_UA     0x01u
@@ -102,7 +102,7 @@
 #define UAKB_SP_F1              0x10u   /* F1..F12 = 0x10..0x1B */
 #define UAKB_SP_LANG            0x20u   /* language toggled; see event[3] */
 #define UAKB_SP_CAPS            0x21u   /* Caps Lock toggled; see event[3] */
-#define UAKB_SP_LIGHT           0x22u   /* backlight step; see BACKLIGHT register */
+#define UAKB_SP_LIGHT           0x22u   /* backlight changed (tap on/off or end of hold); see BACKLIGHT */
 
 /* Control keys produce ASCII control characters as text:
  * Enter 0x0A, Backspace 0x08, Tab 0x09, Esc 0x1B, Delete 0x7F, Space 0x20. */

@@ -21,7 +21,10 @@ and `ʼ` included. No scan codes, no layout tables on the host.
   with F1–F12, Esc, Del, Tab, navigation keys and symbols.
 - **Host-friendly I2C protocol:** a 16-event FIFO, 8 bytes per event with final UTF-8 text and modifier state,
   an active-low INT line, and loss-free reads even if a transaction is cut short.
-- **Typing comfort:** 5 ms debounce, configurable auto-repeat, Caps Lock, UA layout LED, optional backlight PWM.
+- **Typing comfort:** 5 ms debounce (Space release 30 ms, against the long cap rocking), configurable auto-repeat,
+  Caps Lock, UA layout LED.
+- **Per-key backlight** (board rev G): 57 white LEDs, one under every key. Fn + ☀: tap to switch on or off, hold to
+  dim or brighten.
 - **Low power:** Stop mode when idle (≈ 12 µA), wake-up on any key or on the host addressing the keyboard.
 - **Field-updatable:** one I2C command switches to the STM32 ROM bootloader, so firmware can be updated without a
   programmer. The bootloader lives in ROM, and SWD always remains as a fallback.
@@ -92,7 +95,7 @@ On AVR boards the `Wire` buffer is 32 bytes, so read at most 4 events at a time.
 
 | Document | Contents |
 |---|---|
-| [docs/PROTOCOL.md](docs/PROTOCOL.md) | I2C protocol v1.0: transactions, registers, event format, FIFO, commands, key map |
+| [docs/PROTOCOL.md](docs/PROTOCOL.md) | I2C protocol v1.1: transactions, registers, event format, FIFO, commands, key map |
 | [docs/HARDWARE.md](docs/HARDWARE.md) | Connector pinout, solder jumpers, wiring, SWD programming, power figures |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 

@@ -55,7 +55,7 @@ the event queue; on `COMMAND` (`0x20`) the pointer does not advance and the writ
 |---|---|---|---|---|
 | 0x00 | `ID` | R | 0x4B | Device identifier (`'K'`) |
 | 0x01 | `VER_MAJOR` | R | 1 | Protocol version, major |
-| 0x02 | `VER_MINOR` | R | 0 | Protocol version, minor |
+| 0x02 | `VER_MINOR` | R | 1 | Protocol version, minor |
 | 0x03 | `STATUS` | R | 0x01 | bit 0: UA layout active, bit 1: Caps Lock, bit 7: **FIFO overflow** (cleared by a read that returns `STATUS`) |
 | 0x04 | `COUNT` | R | 0 | Number of events in the FIFO (0…16) |
 | 0x05 | `CONFIG` | R/W | 0x0D | See bits below. Only bits 0–4 are writable |
@@ -63,7 +63,7 @@ the event queue; on `COMMAND` (`0x20`) the pointer does not advance and the writ
 | 0x07 | `REPEAT_RATE` | R/W | 5 | Auto-repeat period, ×10 ms (5 = 50 ms = 20 chars/s). Writing 0 stores 1 |
 | 0x08 | `LANG` | R/W | 1 | 0 = EN, 1 = UA. A write switches the layout **without** generating an event |
 | 0x09 | `LED` | R/W | 0 | UA indicator LED: 0 = auto (on while UA is active), 1 = off, 2 = on. Other values are ignored |
-| 0x0A | `BACKLIGHT` | R/W | 0 | Backlight PWM, 0…255 (optional, not fitted on standard boards) |
+| 0x0A | `BACKLIGHT` | R/W | 0 | Backlight PWM duty, 0…255 (rev G: 57 per-key LEDs, about 70 mA at 255 from 3.3 V, about 250 mA if JP4 feeds them from a 5 V VCC; Fn + sun: tap on/off, hold to dim or brighten) |
 | 0x10 | `FIFO` | R | — | Event queue, 8 bytes per event |
 | 0x20 | `COMMAND` | W | — | Commands, see [section 6](#6-commands-register-0x20) |
 
@@ -100,7 +100,7 @@ If `byte4 == 0`, the key produces no text and `byte5` holds a **special code**:
 | 0x03 | ← Left | 0x07 | Page Up |
 | 0x04 | → Right | 0x08 | Page Down |
 | 0x10…0x1B | F1…F12 | 0x20 | Layout switched (new layout in `state`) |
-| 0x21 | Caps Lock toggled (new state in `state`) | 0x22 | Backlight step (new value in `BACKLIGHT`) |
+| 0x21 | Caps Lock toggled (new state in `state`) | 0x22 | Backlight changed: on release after a tap or a hold (new value in `BACKLIGHT`) |
 
 Control keys produce ASCII text: Enter `0x0A`, Backspace `0x08`, Tab `0x09`, Esc `0x1B`, Delete `0x7F`,
 Space `0x20`.
@@ -128,8 +128,12 @@ Examples:
   generates type 3 events with the same content as the press. The layout, Caps and backlight keys do not repeat.
 - **Releases** (when `RELEASES = 1`) carry the same text as the press, even if Shift was released in between,
   plus the current `mods`.
-- Debounce is 5 ms. Modifiers are processed before other keys in the same 1 ms tick, so pressing Shift and a
-  letter simultaneously yields a capital letter.
+- Debounce is 5 ms (press and release). Space only: its release counts after 30 ms, because the long cap over its
+  two parallel switches can rock open for a few ms while it is held (firmware 1.1.1). Two Space taps less than
+  30 ms apart therefore count as one.
+- Auto-repeat pauses while the held key is physically open, so no repeat follows the release (1.1.1).
+- Modifiers are processed before other keys in the same 1 ms tick, so pressing Shift and a letter simultaneously
+  yields a capital letter.
 
 ## 5. FIFO and the INT line
 
@@ -204,7 +208,7 @@ sleep.
 | 0 | ʼ / \` | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | ⌫ |
 | 1 | й / q | ц / w | у / e | к / r | е / t | н / y | г / u | ш / i | щ / o | з / p | х / [ | ї / ] |
 | 2 | ф / a | і / s | в / d | а / f | п / g | р / h | о / j | л / k | д / l | ж / ; | є / ' | ⏎ |
-| 3 | Shift | я / z | ч / x | с / c | м / v | и / b | т / n | ь / m | б / , | ю / . | . / / | ↑ |
+| 3 | Shift | я / z | ч / x | с / c | м / v | и / b | т / n | ь / m | б / , | ю / . | ↑ | . / / |
 | 4 | Fn | Ctrl | Alt | 🌐 | — | Space | — | — | — | ← | ↓ | → |
 
 Shift (UA): `₴ ! " № ; % : ? * ( )` over `ʼ 1…0`, `,` over `.`.
@@ -217,7 +221,7 @@ Fn layer (identical for UA and EN):
 | 0 | Esc | F1 | F2 | F3 | F4 | F5 | F6 | F7 | F8 | F9 | F10 | Del |
 | 1 | Tab | - | _ | = | + | ~ | ґ (Shift: Ґ) | [ | ] | { | } | \\ (Shift: \|) |
 | 2 | ! | @ | # | $ | % | ^ | & | * | ( | ) | " | F11 |
-| 3 | Caps | \` | \| | / | ? | : | ; | ' | < | > | , | PgUp |
+| 3 | Caps | \` | \| | / | ? | : | ; | ' | < | > | PgUp | , |
 | 4 | Fn | F12 | Alt | Light | — | Space | — | — | — | Home | PgDn | End |
 
 Matrix positions 52, 54, 55 and 56 are not populated.

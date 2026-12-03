@@ -33,6 +33,7 @@ typedef uint32_t kact_t;
 #define POS_FN              UAKB_KEYCODE(4, 0)
 #define POS_CTRL            UAKB_KEYCODE(4, 1)
 #define POS_ALT             UAKB_KEYCODE(4, 2)
+#define POS_SPACE           UAKB_KEYCODE(4, 5)  /* two switches in parallel under one long cap */
 
 /* Resolve what a key does for the given state. */
 kact_t keymap_resolve(uint8_t pos, bool lang_ua, bool shift, bool fn, bool caps, bool apos_ascii);
