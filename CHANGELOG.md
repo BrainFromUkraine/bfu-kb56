@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-04
+
 ### Added
 
 - Per-key backlight control on Fn + the language key (marked with a sun): a tap (under 400 ms) switches the
@@ -42,5 +44,6 @@ First public release: 5 × 12 matrix scan with 5 ms debounce, UA / EN / Fn layou
 16-event FIFO and INT line, auto-repeat, Caps Lock, UA LED, backlight PWM, Stop mode with key and I2C wake-up,
 and a command to jump to the ST system bootloader.
 
-[Unreleased]: ../../compare/v1.0.1...HEAD
+[Unreleased]: ../../compare/v1.1.1...HEAD
+[1.1.1]: ../../releases/tag/v1.1.1
 [1.0.1]: ../../releases/tag/v1.0.1

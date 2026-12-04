@@ -167,6 +167,9 @@ through the J1 connector alone, over I2C, in about 3 seconds: connect J1 to GPIO
 upload the sketch and send `u` in the Serial Monitor. It can also program a blank chip over the SWD pads and check every key.
 See [its README](tools/esp32-flasher/README.md) for the wiring and commands.
 
+Each [release](https://github.com/BrainFromUkraine/bfu-kb56/releases/latest) includes the sketch with that
+firmware already inside (`bfu-kb56-esp32-flasher-<version>.zip`), so you only need the Arduino IDE.
+
 ### With an ST-LINK (SWD)
 
 Connect an ST-LINK to the SWD pads on the back of the board (pinout in

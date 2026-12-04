@@ -20,8 +20,11 @@ The firmware image is compiled into the sketch from `firmware.h`.
 
 ## Get firmware.h
 
-Build the keyboard firmware ([README](../../README.md#building)). Every build writes `firmware.h` next to
-this sketch, with the image, its version and its CRC32.
+- **Easiest:** download `bfu-kb56-esp32-flasher-<version>.zip` from the
+  [latest release](https://github.com/BrainFromUkraine/bfu-kb56/releases/latest). It holds this sketch with
+  `firmware.h` for that release.
+- **From source:** build the keyboard firmware ([README](../../README.md#building)). Every build writes
+  `firmware.h` next to this sketch, with the image, its version and its CRC32.
 
 ## Wiring
 
