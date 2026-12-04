@@ -36,7 +36,7 @@ static void tap(uint64_t hold)
     run(0, 20);
 }
 
-/* Read one whole event through the I2C emulation, like a real master:
+/* Read one whole event through the I2C slave callbacks, like a real master:
  * write pointer, then read 8 bytes; the slave preloads one extra byte that is never sent. */
 static int read_event(uint8_t ev[8])
 {
@@ -348,7 +348,7 @@ static void test_debounce(void)
 }
 
 /* Space is two switches in parallel under one long cap. Holding one half and pressing the other rocks the cap
- * and opens both switches for a few ms: that must not become release + press (1.1.1). */
+ * and opens both switches for a few ms: that must not become release + press. */
 static void test_space_rocking(void)
 {
     const uint64_t SP = K(4, 5);

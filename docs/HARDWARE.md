@@ -43,9 +43,9 @@ cable). J1 sits on the back of the board, centred on the top edge.
 
 | Jumper | Default | Function |
 |---|---|---|
-| JP1, JP2 | **Fitted** (rev G: 0 Ω 0805 resistor, placed by JLC; rev F: bridged copper trace) | Connect the on-board 4.7 kΩ pull-ups on SDA and SCL. To disconnect them (e.g. when several devices share the bus and the total pull-up would be too strong) remove the 0 Ω resistor with a soldering iron (rev F: cut the thin trace between the pads). Solder it back, or bridge the pads with a blob of solder, to reconnect |
+| JP1, JP2 | **Fitted** (0 Ω 0805 resistor) | Connect the on-board 4.7 kΩ pull-ups on SDA and SCL. To disconnect them (e.g. when several devices share the bus and the total pull-up would be too strong) remove the 0 Ω resistor with a soldering iron. Solder it back, or bridge the pads with a blob of solder, to reconnect |
 | JP3 | Open | I2C address. Open = **0x5E**, bridged = **0x5D**. Read once at power-up |
-| JP4 (rev G) | **0 Ω on pads 1–2** | Backlight supply, a single 0805 0 Ω resistor on three pads. 1–2 = from the on-board 3.3 V (white LEDs). Move it to 2–3 = from VCC of J1: needed for UV or blue LEDs (Vf above 3 V) with a 5 V host. The two positions share pad 2, so 3.3 V and VCC can never be joined |
+| JP4 | **0 Ω on pads 1–2** | Backlight supply, a single 0805 0 Ω resistor on three pads. 1–2 = from the on-board 3.3 V (white LEDs). Move it to 2–3 = from VCC of J1: needed for UV or blue LEDs (Vf above 3 V) with a 5 V host. The two positions share pad 2, so 3.3 V and VCC can never be joined |
 
 A host with its own pull-ups to 5 V is safe: they cannot push current back into the keyboard's 3.3 V supply.
 
@@ -61,14 +61,14 @@ A host with its own pull-ups to 5 V is safe: they cannot push current back into 
 | 4 SCL | GPIO 22 (or any) |
 | 5 INT | Any input GPIO |
 
-No external pull-ups are needed with JP1/JP2 fitted (rev F: bridged). Cable lengths up to 30 cm work at 400 kHz;
+No external pull-ups are needed with JP1/JP2 fitted. Cable lengths up to 30 cm work at 400 kHz;
 use 100 kHz for longer cables.
 
 ### 5 V host (Arduino Uno, etc.)
 
 Power the keyboard from 5 V. The on-board pull-ups only reach 3.3 V, which is below the input-high level of a
 5 V AVR's I2C pins (0.7 × VCC = 3.5 V), so add 4.7 kΩ pull-ups to 5 V on SDA and SCL at the host.
-JP1/JP2 can stay fitted (rev F: bridged); the 5 V pull-ups do not back-feed the keyboard. All keyboard I/O on J1 is
+JP1/JP2 can stay fitted; the 5 V pull-ups do not back-feed the keyboard. All keyboard I/O on J1 is
 5 V tolerant. The AVR `Wire` buffer is 32 bytes: read at most 4 events per transaction.
 
 ### Several devices on one bus
@@ -132,13 +132,13 @@ Design estimates at 3.3 V:
 
 The LED can be switched off from the host (`LED` register, `0x09`) for battery-powered devices.
 
-### Per-key backlight (board rev G)
+### Per-key backlight
 
 57 white 0603 LEDs, one under every switch (two under Space), each with its own 470 Ω resistor.
 PB8 (TIM16 PWM, 3.9 kHz) drives Q1, which turns on the high-side switch Q2; the LED cathodes go to GND
 through their resistors. Fn + sun: tap = on/off, hold = brightness up or down (alternating), see PROTOCOL.
 
-| Backlight (simulated, typical LED) | Per LED | Board total |
+| Backlight (calculated, typical LED) | Per LED | Board total |
 |---|---|---|
 | JP4 = 3.3 V, 100 % | ≈ 1.2 mA | ≈ 75 mA from VCC (LEDs + 3.3 mA gate pull-up R10) |
 | JP4 = 3.3 V, VCC from a 3.3 V host | ≈ 1.0 mA | ≈ 65 mA |

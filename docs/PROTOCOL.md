@@ -63,7 +63,7 @@ the event queue; on `COMMAND` (`0x20`) the pointer does not advance and the writ
 | 0x07 | `REPEAT_RATE` | R/W | 5 | Auto-repeat period, ×10 ms (5 = 50 ms = 20 chars/s). Writing 0 stores 1 |
 | 0x08 | `LANG` | R/W | 1 | 0 = EN, 1 = UA. A write switches the layout **without** generating an event |
 | 0x09 | `LED` | R/W | 0 | UA indicator LED: 0 = auto (on while UA is active), 1 = off, 2 = on. Other values are ignored |
-| 0x0A | `BACKLIGHT` | R/W | 0 | Backlight PWM duty, 0…255 (rev G: 57 per-key LEDs, about 75 mA at 255 from 3.3 V, about 260 mA if JP4 feeds them from a 5 V VCC; Fn + sun: tap on/off, hold to dim or brighten) |
+| 0x0A | `BACKLIGHT` | R/W | 0 | Backlight PWM duty, 0…255 (57 per-key LEDs, about 75 mA at 255 from 3.3 V, about 260 mA if JP4 feeds them from a 5 V VCC; Fn + sun: tap on/off, hold to dim or brighten) |
 | 0x10 | `FIFO` | R | — | Event queue, 8 bytes per event |
 | 0x20 | `COMMAND` | W | — | Commands, see [section 6](#6-commands-register-0x20) |
 
@@ -129,9 +129,9 @@ Examples:
 - **Releases** (when `RELEASES = 1`) carry the same text as the press, even if Shift was released in between,
   plus the current `mods`.
 - Debounce is 5 ms (press and release). Space only: its release counts after 30 ms, because the long cap over its
-  two parallel switches can rock open for a few ms while it is held (firmware 1.1.1). Two Space taps less than
+  two parallel switches can rock open for a few ms while it is held (since firmware 1.1.1). Two Space taps less than
   30 ms apart therefore count as one.
-- Auto-repeat pauses while the held key is physically open, so no repeat follows the release (1.1.1).
+- Auto-repeat pauses while the held key is physically open, so no repeat follows the release (since firmware 1.1.1).
 - Modifiers are processed before other keys in the same 1 ms tick, so pressing Shift and a letter simultaneously
   yields a capital letter.
 

@@ -482,7 +482,7 @@ static bool doUpdateI2C() {
   id = ma = mi = 0;
   bool ok = kbReg(0x00, &id) && id == 0x4B;
   if (ok) { kbReg(0x01, &ma); kbReg(0x02, &mi); }
-  if (ok) Serial.printf("\n*** DONE: firmware v%s written over I2C in %.1f s, the keyboard answers (protocol v%u.%u) ***\nSend 'k' to check every key. Backlight (board rev G): Fn + sun, tap for on/off, hold for brightness.\n\n",
+  if (ok) Serial.printf("\n*** DONE: firmware v%s written over I2C in %.1f s, the keyboard answers (protocol v%u.%u) ***\nSend 'k' to check every key. Backlight: Fn + sun, tap for on/off, hold for brightness.\n\n",
                         FW_VERSION, (millis() - t0) / 1000.0, ma, mi);
   else Serial.println("\n*** Written and verified, but the keyboard did not answer after Go. Power-cycle it and send 's'. ***\n");
   return ok;

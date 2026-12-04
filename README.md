@@ -25,7 +25,7 @@ and `ʼ` included. No scan codes, no layout tables on the host.
   an active-low INT line, and loss-free reads even if a transaction is cut short.
 - **Typing comfort:** 5 ms debounce (Space release 30 ms, against the long cap rocking), configurable auto-repeat,
   Caps Lock, UA layout LED.
-- **Per-key backlight** (board rev G): 57 white LEDs, one under every key. Fn + the language key (🌐, marked with a
+- **Per-key backlight:** 57 white LEDs, one under every key. Fn + the language key (🌐, marked with a
   sun): tap to switch on or off, hold to dim or brighten.
 - **Low power:** Stop mode when idle (≈ 12 µA, design estimate), wake-up on any key or on the host addressing the
   keyboard.

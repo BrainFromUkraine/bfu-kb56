@@ -1,8 +1,8 @@
 /* SPDX-FileCopyrightText: 2026 BFU Electronics LTD
  * SPDX-License-Identifier: Apache-2.0 */
 /*
- * BFU-KB56 (STM32G030K6T6) pin map. Pins and alternate-function numbers were checked against
- * ST's STM32_open_pin_data (GPIO-STM32G03x modes) and the BFU-KB56 PCB.
+ * BFU-KB56 (STM32G030K6T6) pin map. Alternate-function numbers follow ST's STM32_open_pin_data
+ * (GPIO-STM32G03x modes).
  */
 #ifndef UAKB_BOARD_H
 #define UAKB_BOARD_H
