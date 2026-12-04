@@ -11,6 +11,8 @@ and `ʼ` included. No scan codes, no layout tables on the host.
 [![Protocol: CC BY 4.0](https://img.shields.io/badge/protocol-CC%20BY%204.0-lightgrey.svg)](LICENSES/CC-BY-4.0.txt)
 ![MCU: STM32G030](https://img.shields.io/badge/MCU-STM32G030-03234B.svg)
 ![Bus: I2C](https://img.shields.io/badge/bus-I2C%20100%2F400%20kHz-2ea44f.svg)
+[![YouTube: Brain From Ukraine](https://img.shields.io/badge/YouTube-Brain%20From%20Ukraine-FF0000?logo=youtube&logoColor=white)](https://www.youtube.com/@brainfromukraine)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/zpVgjRxdQJ)
 
 <img src="docs/img/bfu-kb56-esp32.jpg" alt="BFU-KB56 in a 3D-printed case with the backlight on, connected to an ESP32-S3, next to a bare board" width="760" />
 
@@ -206,8 +208,10 @@ The BFU-KB56 hardware design (schematic, PCB layout and bill of materials) is pr
 these licenses. "BFU", "BFU Electronics" and "BFU-KB56" are trademarks of BFU Electronics LTD; see [TRADEMARKS.md](TRADEMARKS.md)
 for how you may and may not use them.
 
-## Contact
+## Community and contact
 
-BFU Electronics LTD · [contact@bfu-electronics.com](mailto:contact@bfu-electronics.com)
-
-For bugs and questions about the firmware or the protocol, please open an issue in this repository.
+- **YouTube:** [Brain From Ukraine](https://www.youtube.com/@brainfromukraine) — videos about BFU-KB56, live builds and other
+  electronics projects.
+- **Discord:** [join the server](https://discord.gg/zpVgjRxdQJ) to ask questions and share what you build.
+- **Bugs and firmware or protocol questions:** please open an issue in this repository.
+- **Business:** BFU Electronics LTD · [contact@bfu-electronics.com](mailto:contact@bfu-electronics.com)
