@@ -10,7 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - ESP32-S3 flasher (`tools/esp32-flasher`): an Arduino sketch that updates the keyboard through J1 over I2C,
-  programs a blank chip over SWD and checks every key. The keyboard build writes its `firmware.h`.
+  programs a blank chip over SWD and checks every key. It writes the vector table last, so an update that
+  stops halfway leaves the chip in the ROM bootloader. The keyboard build writes its `firmware.h`.
 
 ### Removed
 

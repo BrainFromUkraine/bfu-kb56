@@ -1,7 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 BFU Electronics LTD -->
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 
-# BFU-KB56 I2C Protocol, version 1.0
+# BFU-KB56 I2C Protocol, version 1.1
 
 This document specifies how a host (ESP32, Raspberry Pi, any I2C master) talks to the BFU-KB56 keyboard.
 The constants used by the firmware live in [`src/app/protocol.h`](../src/app/protocol.h); this file is their
@@ -63,7 +63,7 @@ the event queue; on `COMMAND` (`0x20`) the pointer does not advance and the writ
 | 0x07 | `REPEAT_RATE` | R/W | 5 | Auto-repeat period, ×10 ms (5 = 50 ms = 20 chars/s). Writing 0 stores 1 |
 | 0x08 | `LANG` | R/W | 1 | 0 = EN, 1 = UA. A write switches the layout **without** generating an event |
 | 0x09 | `LED` | R/W | 0 | UA indicator LED: 0 = auto (on while UA is active), 1 = off, 2 = on. Other values are ignored |
-| 0x0A | `BACKLIGHT` | R/W | 0 | Backlight PWM duty, 0…255 (rev G: 57 per-key LEDs, about 70 mA at 255 from 3.3 V, about 250 mA if JP4 feeds them from a 5 V VCC; Fn + sun: tap on/off, hold to dim or brighten) |
+| 0x0A | `BACKLIGHT` | R/W | 0 | Backlight PWM duty, 0…255 (rev G: 57 per-key LEDs, about 75 mA at 255 from 3.3 V, about 260 mA if JP4 feeds them from a 5 V VCC; Fn + sun: tap on/off, hold to dim or brighten) |
 | 0x10 | `FIFO` | R | — | Event queue, 8 bytes per event |
 | 0x20 | `COMMAND` | W | — | Commands, see [section 6](#6-commands-register-0x20) |
 
@@ -188,7 +188,7 @@ Settings are not stored in flash: after power-up or reset the host sets them aga
 
 After `[0x20, 0xB0, 0xA5]` the keyboard restarts into the STM32G030 ROM bootloader (I2C1 on the same
 PB6/PB7 pins). The bootloader answers at a **different address** than the keyboard and speaks the ST AN4221
-protocol, not this one. The exact address for STM32G03x is listed in ST AN2606. To leave the bootloader without
+protocol, not this one. On STM32G03x it is 0x56 (7-bit), see ST AN2606. To leave the bootloader without
 flashing, cycle power or issue the Go command (0x21) to `0x08000000`.
 
 ## 7. Power management

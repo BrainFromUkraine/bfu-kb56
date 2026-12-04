@@ -143,6 +143,6 @@ through their resistors. Fn + sun: tap = on/off, hold = brightness up or down (a
 | JP4 = 3.3 V, 100 % | ≈ 1.2 mA | ≈ 75 mA from VCC (LEDs + 3.3 mA gate pull-up R10) |
 | JP4 = 3.3 V, VCC from a 3.3 V host | ≈ 1.0 mA | ≈ 65 mA |
 | JP4 = VCC = 5 V, 100 % | ≈ 4.5 mA | ≈ 260 mA: keep the brightness at 50 % or less |
-| Off | 0 | as above (no extra current, sleep works) |
+| Off | 0 | 0 mA for the LEDs; the keyboard can sleep again |
 
 The keyboard never enters Stop while the backlight is on (the PWM would stop).

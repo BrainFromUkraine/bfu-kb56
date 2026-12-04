@@ -6,9 +6,12 @@
 An Arduino sketch that turns any ESP32-S3 board into a firmware updater and tester for BFU-KB56.
 No ST-LINK is needed.
 
+Keyboards ship with the firmware installed, so you only need this to install a newer firmware version or to test
+a board.
+
 - **Update through J1** (`u`): the same five wires as normal use. The keyboard jumps into the STM32 ROM
-  bootloader, which takes the new firmware over I2C. About 3 seconds. Needs firmware 1.0.2 or newer on the
-  keyboard and the default address 0x5E (JP3 open).
+  bootloader, which takes the new firmware over I2C. About 3 seconds. Works with any released firmware
+  version on the keyboard; needs the default address 0x5E (JP3 open).
 - **Program over SWD** (`f`): for a blank chip or one that does not answer on I2C. Uses the SWD pads J2.
 - **Test the keyboard** (`k`, `t`, `s`): check every key with its switch and diode number, type text, scan
   the bus.
@@ -54,5 +57,6 @@ J2 pad 1 (3V3) stays unconnected: the keyboard is powered through J1.
 | `t` | Type test: pressed keys appear in the Serial Monitor |
 | `s` | Scan the I2C bus |
 
-If an update over J1 stops halfway, nothing is lost: the ROM bootloader cannot be erased. Power-cycle the
+If an update over J1 stops halfway, nothing is lost: the ROM bootloader cannot be erased, and the flasher writes
+the start of the firmware last, so until the very end the chip still starts in the bootloader. Power-cycle the
 keyboard and send `u` again; it finds the bootloader by itself.

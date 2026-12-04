@@ -26,7 +26,7 @@ Please open an issue and include:
    a real board and say how in the pull request.
 4. Add or update tests for behaviour you change. Logic in `src/app` must stay hardware-independent so that it
    keeps building for the PC unit tests.
-5. Follow the existing style: C11, 4-space indentation, no dynamic memory, no vendor HAL, warnings are errors.
+5. Follow the existing style: C11, 4-space indentation (the Arduino sketch in `tools/` keeps its 2-space style), no dynamic memory, no vendor HAL, warnings are errors.
 6. Changes to the wire protocol need a matching update of [docs/PROTOCOL.md](docs/PROTOCOL.md) and must stay
    backward compatible within protocol version 1.x.
 

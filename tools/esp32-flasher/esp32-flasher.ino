@@ -4,7 +4,7 @@
 // BFU-KB56 flasher for ESP32-S3
 // Turns an ESP32-S3 board into a firmware updater and tester for the BFU-KB56 keyboard:
 //  - 'u' updates the keyboard through J1 alone: the keyboard firmware jumps into the ST ROM bootloader,
-//    which takes the new image over I2C (ST AN4221). Needs firmware 1.0.2 or newer on the keyboard.
+//    which takes the new image over I2C (ST AN4221). Works with any released keyboard firmware.
 //  - 'f' programs it over SWD (pads J2): connect under reset, mass erase, program, verify, run.
 //    Use this for a blank or unresponsive chip.
 //  - 'k', 't', 's' test the keyboard over I2C.
@@ -272,7 +272,7 @@ static bool doFlash() {
   uint32_t t0 = millis();
   bool ok = connectAndHalt() && flashMassErase() && flashProgram() && flashVerify();
   if (ok) finishFlash();
-  Serial.println("5) Reset, starting the firmware...");
+  Serial.println(ok ? "5) Reset, starting the firmware..." : "Releasing the keyboard...");
   releaseTarget();
   if (ok) Serial.printf("\n*** DONE: BFU-KB56 firmware v%s programmed in %.1f s ***\nSend 't' to test the keyboard.\n\n",
                         FW_VERSION, (millis() - t0) / 1000.0);
@@ -410,7 +410,7 @@ static bool blRead(uint32_t addr, uint8_t *d, size_t len) {           // len 1..
 }
 static bool blGo(uint32_t addr) { return blCmd(0x21) && blAddrPhase(addr); }
 
-static bool findBootloader(uint16_t *pid) {                  // no empty address probes: the first frame it sees is Get ID
+static bool findBootloader(uint16_t *pid) {                  // probe with Get ID frames, not empty writes: the first frame the bootloader sees must be a command
   for (int tries = 0; tries < 30; tries++) {
     for (uint8_t a : { (uint8_t)0x56, (uint8_t)0x57, (uint8_t)0x51 }) {
       blAddr = a;
@@ -444,27 +444,37 @@ static bool doUpdateI2C() {
   if (pid != 0x466) { Serial.println("   Stopping, nothing was erased."); return false; }
   Serial.println("3) Erasing flash...");
   if (!blEraseAll()) { Serial.println("   Erase failed. After a power cycle the chip starts in the bootloader again: repeat 'u'."); return false; }
-  Serial.print("4) Writing");
-  static uint8_t page[BL_CHUNK];
-  for (uint32_t off = 0; off < FW_LEN; off += BL_CHUNK) {
+  // The first chunk holds the vector table. It is written last, after the rest is written and verified:
+  // until then the first flash word stays erased, so after a power cut the STM32G0 empty check starts
+  // the ROM bootloader again and 'u' can simply be repeated.
+  static uint8_t page[BL_CHUNK], rb[BL_CHUNK];
+  const uint32_t chunks = (FW_LEN + BL_CHUNK - 1) / BL_CHUNK;
+  auto writeChunk = [&](uint32_t off) -> bool {
     size_t n = FW_LEN - off < BL_CHUNK ? FW_LEN - off : BL_CHUNK;
     memset(page, 0xFF, sizeof page); memcpy(page, FW_BIN + off, n);
     size_t n8 = (n + 7) & ~(size_t)7;
-    if (!blWrite(0x08000000 + off, page, n8)) { Serial.printf("\n   Write at 0x%08lX failed. Repeat 'u' (the chip stays in the bootloader).\n", (unsigned long)(0x08000000 + off)); return false; }
-    if ((off / BL_CHUNK) % 8 == 7) Serial.print('.');
+    if (blWrite(0x08000000 + off, page, n8)) return true;
+    Serial.printf("\n   Write at 0x%08lX failed. Repeat 'u' (the chip stays in the bootloader).\n", (unsigned long)(0x08000000 + off));
+    return false;
+  };
+  auto verifyChunk = [&](uint32_t off) -> bool {
+    size_t n = FW_LEN - off < BL_CHUNK ? FW_LEN - off : BL_CHUNK;
+    if (!blRead(0x08000000 + off, rb, n)) { Serial.printf("   Read at 0x%08lX failed\n", (unsigned long)(0x08000000 + off)); return false; }
+    if (memcmp(rb, FW_BIN + off, n) == 0) return true;
+    for (size_t i = 0; i < n; i++) if (rb[i] != FW_BIN[off + i]) {
+      Serial.printf("   MISMATCH at 0x%08lX: %02X instead of %02X\n", (unsigned long)(0x08000000 + off + i), rb[i], FW_BIN[off + i]); break; }
+    return false;
+  };
+  Serial.print("4) Writing");
+  for (uint32_t c = 1; c < chunks; c++) {
+    if (!writeChunk(c * BL_CHUNK)) return false;
+    if (c % 8 == 7) Serial.print('.');
   }
   Serial.println();
   Serial.println("5) Verifying...");
-  static uint8_t rb[BL_CHUNK];
-  for (uint32_t off = 0; off < FW_LEN; off += BL_CHUNK) {
-    size_t n = FW_LEN - off < BL_CHUNK ? FW_LEN - off : BL_CHUNK;
-    if (!blRead(0x08000000 + off, rb, n)) { Serial.printf("   Read at 0x%08lX failed\n", (unsigned long)(0x08000000 + off)); return false; }
-    if (memcmp(rb, FW_BIN + off, n) != 0) {
-      for (size_t i = 0; i < n; i++) if (rb[i] != FW_BIN[off + i]) {
-        Serial.printf("   MISMATCH at 0x%08lX: %02X instead of %02X\n", (unsigned long)(0x08000000 + off + i), rb[i], FW_BIN[off + i]); break; }
-      return false;
-    }
-  }
+  for (uint32_t c = 1; c < chunks; c++) if (!verifyChunk(c * BL_CHUNK)) return false;
+  Serial.println("   writing and verifying the vector table");
+  if (!writeChunk(0) || !verifyChunk(0)) return false;
   Serial.println("   all bytes match");
   Serial.println("6) Starting the firmware (Go 0x08000000)...");
   blGo(0x08000000);
@@ -475,7 +485,7 @@ static bool doUpdateI2C() {
   if (ok) Serial.printf("\n*** DONE: firmware v%s written over I2C in %.1f s, the keyboard answers (protocol v%u.%u) ***\nSend 'k' to check every key. Backlight (board rev G): Fn + sun, tap for on/off, hold for brightness.\n\n",
                         FW_VERSION, (millis() - t0) / 1000.0, ma, mi);
   else Serial.println("\n*** Written and verified, but the keyboard did not answer after Go. Power-cycle it and send 's'. ***\n");
-  return true;
+  return ok;
 }
 
 // ---------------------------------------------------------------- per-key check (every switch, with SW/D numbers)

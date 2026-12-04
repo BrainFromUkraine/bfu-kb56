@@ -2,6 +2,4 @@
 # SPDX-License-Identifier: Apache-2.0
 build/
 tests/test_app
-__pycache__/
 tools/esp32-flasher/firmware.h
-*.pyc

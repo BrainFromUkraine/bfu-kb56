@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: Apache-2.0 */
 /*
  * BFU-KB56 — I2C protocol definitions.
- * Shared by the firmware, the host-side tests and (later) the host library.
+ * Shared by the firmware and the host-side unit tests.
  * The authoritative description is docs/PROTOCOL.md.
  */
 #ifndef UAKB_PROTOCOL_H

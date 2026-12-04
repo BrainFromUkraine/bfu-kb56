@@ -25,15 +25,15 @@ and `ʼ` included. No scan codes, no layout tables on the host.
   an active-low INT line, and loss-free reads even if a transaction is cut short.
 - **Typing comfort:** 5 ms debounce (Space release 30 ms, against the long cap rocking), configurable auto-repeat,
   Caps Lock, UA layout LED.
-- **Per-key backlight** (board rev G): 57 white LEDs, one under every key. Fn + ☀: tap to switch on or off, hold to
-  dim or brighten.
-- **Low power:** Stop mode when idle (≈ 12 µA), wake-up on any key or on the host addressing the keyboard.
-- **Field-updatable:** one I2C command switches to the STM32 ROM bootloader, so the firmware can be updated
-  through J1 with any ESP32-S3 board and the included [flasher sketch](tools/esp32-flasher). The bootloader lives
-  in ROM, and SWD always remains as a fallback.
+- **Per-key backlight** (board rev G): 57 white LEDs, one under every key. Fn + the language key (🌐, marked with a
+  sun): tap to switch on or off, hold to dim or brighten.
+- **Low power:** Stop mode when idle (≈ 12 µA, design estimate), wake-up on any key or on the host addressing the
+  keyboard.
+- **Ready to use:** every keyboard ships with the firmware installed, both layouts included. No flashing needed.
+- **Field-updatable:** if a newer firmware comes out, one I2C command switches to the STM32 ROM bootloader, so it
+  can be installed through J1 with any ESP32-S3 board and the included [flasher sketch](tools/esp32-flasher).
+  The bootloader lives in ROM, and SWD always remains as a fallback.
 - **Bare-metal firmware:** plain C11 on CMSIS, no HAL, ≈ 7 KB of flash.
-- **Tested:** 810 unit-test checks cover all 56 keys in every layer, modifiers, the FIFO, registers and
-  commands, run with AddressSanitizer and UBSan on every commit.
 
 ## The board
 
@@ -53,6 +53,8 @@ and `ʼ` included. No scan codes, no layout tables on the host.
 Board size 100 × 50 mm, four M2 holes. Connector, jumpers and power figures: [docs/HARDWARE.md](docs/HARDWARE.md).
 
 ## Quick start
+
+The keyboard comes with the firmware already installed: wire it up and read the keys.
 
 Wire the keyboard to an ESP32 (see [docs/HARDWARE.md](docs/HARDWARE.md) for other hosts):
 
@@ -121,7 +123,7 @@ On AVR boards the `Wire` buffer is 32 bytes, so read at most 4 events at a time.
 
 ## Building
 
-Requirements: `arm-none-eabi-gcc` (Arm GNU Toolchain 10 or newer), CMake ≥ 3.20 and Make.
+Requirements: `arm-none-eabi-gcc` (Arm GNU Toolchain 10 or newer), CMake ≥ 3.21 and Make.
 
 ```sh
 # Ubuntu / Debian
@@ -129,8 +131,9 @@ sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi cmake make openocd
 ```
 
 On Windows and macOS, install the [Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads),
-CMake and (for flashing) [STM32CubeProgrammer](https://www.st.com/en/development-tools/stm32cubeprog.html),
-and add them to `PATH`.
+CMake, [Ninja](https://ninja-build.org/) and (for flashing)
+[STM32CubeProgrammer](https://www.st.com/en/development-tools/stm32cubeprog.html), add them to `PATH`, and configure
+with `cmake --preset keyboard -G Ninja`.
 
 ```sh
 cmake --preset keyboard && cmake --build --preset keyboard
@@ -144,11 +147,14 @@ the cost of a higher sleep current).
 
 ## Updating the firmware
 
+You do not need to flash the keyboard: it ships with the firmware installed. Update it only to install a newer
+firmware version.
+
 ### With an ESP32-S3
 
 [`tools/esp32-flasher`](tools/esp32-flasher) is an Arduino sketch for any ESP32-S3 board. It updates the keyboard
-through the J1 connector alone, over I2C, in about 3 seconds: wire it like a normal host, upload the sketch and send
-`u` in the Serial Monitor. It can also program a blank chip over the SWD pads and check every key.
+through the J1 connector alone, over I2C, in about 3 seconds: connect J1 to GPIO 8, 9 and 7 as shown in its README,
+upload the sketch and send `u` in the Serial Monitor. It can also program a blank chip over the SWD pads and check every key.
 See [its README](tools/esp32-flasher/README.md) for the wiring and commands.
 
 ### With an ST-LINK (SWD)
@@ -167,15 +173,6 @@ STM32_Programmer_CLI -c port=SWD mode=UR -w build/keyboard/bfu-kb56.hex -v -rst
 ```
 
 Both connect under reset, so the firmware's sleep mode does not interfere.
-
-## Testing
-
-```sh
-make -C tests          # needs only a C compiler; runs with AddressSanitizer and UBSan
-```
-
-The unit tests check all 56 keys in every layer against independently written expectations, plus modifiers,
-Caps Lock, auto-repeat, FIFO overflow, interrupted FIFO reads, registers and commands.
 
 ## Contributing
 

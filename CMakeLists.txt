@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 BFU Electronics LTD
 # SPDX-License-Identifier: Apache-2.0
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_SOURCE_DIR}/cmake/arm-none-eabi.cmake CACHE FILEPATH "")
 project(bfu_kb56_fw C)
 

@@ -12,7 +12,7 @@ if(len EQUAL 0)
   message(FATAL_ERROR "firmware_h.cmake: ${BIN} is empty")
 endif()
 
-# CRC-32 (IEEE 802.3, as zlib and the README checksum), table-driven
+# CRC-32 (IEEE 802.3, the same as zlib and most tools), table-driven
 set(table "")
 foreach(n RANGE 255)
   set(c ${n})
