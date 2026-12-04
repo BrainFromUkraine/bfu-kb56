@@ -28,10 +28,10 @@ normative description.
 | Bus | I2C Standard mode (100 kHz) and Fast mode (400 kHz) |
 | Address (7-bit) | **0x5E** with JP3 open (default), **0x5D** with JP3 bridged. Sampled once at power-up |
 | Clock stretching | Yes, short: a few µs per byte, up to ~60 µs on the first byte after a wake-up from Stop. The host must support it |
-| SDA/SCL pull-ups | 4.7 kΩ to 3.3 V on the board, connected by default through solder jumpers JP1/JP2 (cut to disconnect). Host pull-ups to 5 V are safe: they do not back-feed the keyboard's supply |
+| SDA/SCL pull-ups | 4.7 kΩ on the board, fed from 3.3 V through a Schottky diode (the lines idle at about 3.0 V), connected by default through 0 Ω resistors JP1/JP2 (remove to disconnect). Host pull-ups to 5 V are safe: they do not back-feed the keyboard's supply |
 | INT line | Open-drain, **active low**, 100 kΩ pull-up on the board. A host pull-up (`INPUT_PULLUP`) is harmless |
 | Connector J1 (JST SH, 1.0 mm) | 1 GND, 2 VCC, 3 SDA, 4 SCL, 5 INT |
-| Supply | 3.3–5 V from the host (on-board 3.3 V LDO) |
+| Supply | 3.3–5 V from the host (on-board 3.3 V LDO; do not exceed 5.5 V) |
 
 See [HARDWARE.md](HARDWARE.md) for wiring examples.
 
@@ -190,6 +190,9 @@ After `[0x20, 0xB0, 0xA5]` the keyboard restarts into the STM32G030 ROM bootload
 PB6/PB7 pins). The bootloader answers at a **different address** than the keyboard and speaks the ST AN4221
 protocol, not this one. On STM32G03x it is 0x56 (7-bit), see ST AN2606. To leave the bootloader without
 flashing, cycle power or issue the Go command (0x21) to `0x08000000`.
+
+The confirmation byte only protects against an accidental command. It is not an authentication: any device on
+the I2C bus can start a firmware update, so connect the keyboard only to hosts you trust.
 
 ## 7. Power management
 

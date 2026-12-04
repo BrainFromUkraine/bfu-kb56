@@ -18,14 +18,15 @@ and `ʼ` included. No scan codes, no layout tables on the host.
 
 ## Features
 
-- **56 keys**, 5 × 12 matrix with a diode per key: full n-key rollover, no ghosting.
+- **56 keys**, 5 × 12 matrix with a diode per key: no ghosting, any combination of held keys is detected.
 - **Two layouts out of the box:** Ukrainian ЙЦУКЕН (with ґ, є, і, ї, ʼ, ₴) and English QWERTY, plus an Fn layer
   with F1–F12, Esc, Del, Tab, navigation keys and symbols.
 - **Other languages:** Ukrainian and English are one example. The layouts are plain tables in
   [`src/app/keymap.c`](src/app/keymap.c), and every key can send any Unicode character as UTF-8, so the same board
   and protocol work for other alphabets (Polish, German, Georgian and so on) with a different keymap and key caps.
 - **Host-friendly I2C protocol:** a 16-event FIFO, 8 bytes per event with final UTF-8 text and modifier state,
-  an active-low INT line, and loss-free reads even if a transaction is cut short.
+  an active-low INT line; an event leaves the queue only after all 8 of its bytes were sent, and a full queue is
+  flagged in `STATUS`.
 - **Typing comfort:** 5 ms debounce (Space release 30 ms, against the long cap rocking), configurable auto-repeat,
   Caps Lock, UA layout LED.
 - **Per-key backlight:** 57 white LEDs, one under every key. Fn + the language key (🌐, marked with a
@@ -59,7 +60,8 @@ Board size 100 × 50 mm, four M2 holes. Connector, jumpers and power figures: [d
 
 The keyboard comes with the firmware already installed: wire it up and read the keys.
 
-Wire the keyboard to an ESP32 (see [docs/HARDWARE.md](docs/HARDWARE.md) for other hosts):
+Wire the keyboard to an ESP32 (see [docs/HARDWARE.md](docs/HARDWARE.md) for other hosts; on an ESP32-S3, which has
+no GPIO 22, use for example GPIO 8, 9 and 7 and change the pins in the code):
 
 | Keyboard J1 | ESP32 |
 |---|---|
@@ -77,33 +79,35 @@ Then read events with the standard Arduino `Wire` library:
 constexpr uint8_t KB_ADDR = 0x5E;
 constexpr int KB_INT = 4;
 
-uint8_t readReg(uint8_t reg) {
+bool readReg(uint8_t reg, uint8_t &value) {
   Wire.beginTransmission(KB_ADDR);
   Wire.write(reg);
-  Wire.endTransmission(false);
-  Wire.requestFrom(KB_ADDR, (uint8_t)1);
-  return Wire.read();
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom(KB_ADDR, (uint8_t)1) != 1) return false;
+  value = Wire.read();
+  return true;
 }
 
 void setup() {
   Serial.begin(115200);
   Wire.begin(21, 22, 400000);
   pinMode(KB_INT, INPUT_PULLUP);
-  uint8_t id = readReg(0x00);                    // 0x4B
-  Serial.printf("BFU-KB56 found: ID 0x%02X\n", id);
+  uint8_t id = 0;
+  if (readReg(0x00, id) && id == 0x4B) Serial.println("BFU-KB56 found");
+  else                                 Serial.println("BFU-KB56 not found: check the wiring");
 }
 
 void loop() {
   if (digitalRead(KB_INT) == HIGH) return;       // INT is low while events are waiting
-  uint8_t n = readReg(0x04);                     // COUNT
-  if (n == 0) return;
+  uint8_t n = 0;
+  if (!readReg(0x04, n) || n == 0) return;       // COUNT
+  if (n > 16) n = 16;                            // the queue holds at most 16 events
 
-  Wire.beginTransmission(KB_ADDR);
-  Wire.write(0x10);                              // FIFO
-  Wire.endTransmission(false);
-  if (Wire.requestFrom(KB_ADDR, (uint8_t)(n * 8)) != n * 8) return;   // all events in one read (ESP32: up to 16)
-
-  for (uint8_t i = 0; i < n; i++) {
+  for (uint8_t i = 0; i < n; i++) {              // one event (8 bytes) per read
+    Wire.beginTransmission(KB_ADDR);
+    Wire.write(0x10);                            // FIFO
+    if (Wire.endTransmission(false) != 0) return;
+    if (Wire.requestFrom(KB_ADDR, (uint8_t)8) != 8) return;   // an event not fully sent stays queued: try again later
     uint8_t ev[8];
     for (uint8_t &b : ev) b = Wire.read();
     if (ev[0] != 1 && ev[0] != 3) continue;      // press or auto-repeat
@@ -114,7 +118,8 @@ void loop() {
 ```
 
 The full register map, event format and command set are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
-On AVR boards the `Wire` buffer is 32 bytes, so read at most 4 events at a time.
+Reading one event per transaction also fits the 32-byte `Wire` buffer of AVR boards. Burst reads of up to 16
+events are possible too, see the FIFO rules in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ## Documentation
 

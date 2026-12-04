@@ -59,4 +59,5 @@ J2 pad 1 (3V3) stays unconnected: the keyboard is powered through J1.
 
 If an update over J1 stops halfway, nothing is lost: the ROM bootloader cannot be erased, and the flasher writes
 the start of the firmware last, so until the very end the chip still starts in the bootloader. Power-cycle the
-keyboard and send `u` again; it finds the bootloader by itself.
+keyboard and send `u` again; it finds the bootloader by itself. In the rare case that the keyboard still does not
+start (for example after a power cut during the erase step), program it over the SWD pads with `f`.
