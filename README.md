@@ -21,6 +21,9 @@ and `ʼ` included. No scan codes, no layout tables on the host.
 - **56 keys**, 5 × 12 matrix with a diode per key: full n-key rollover, no ghosting.
 - **Two layouts out of the box:** Ukrainian ЙЦУКЕН (with ґ, є, і, ї, ʼ, ₴) and English QWERTY, plus an Fn layer
   with F1–F12, Esc, Del, Tab, navigation keys and symbols.
+- **Other languages:** Ukrainian and English are one example. The layouts are plain tables in
+  [`src/app/keymap.c`](src/app/keymap.c), and every key can send any Unicode character as UTF-8, so the same board
+  and protocol work for other alphabets (Polish, German, Georgian and so on) with a different keymap and key caps.
 - **Host-friendly I2C protocol:** a 16-event FIFO, 8 bytes per event with final UTF-8 text and modifier state,
   an active-low INT line, and loss-free reads even if a transaction is cut short.
 - **Typing comfort:** 5 ms debounce (Space release 30 ms, against the long cap rocking), configurable auto-repeat,

@@ -201,6 +201,9 @@ sleep.
 
 ## 8. Key map
 
+These are the default Ukrainian / English layouts. Other languages only need different tables in
+`src/app/keymap.c`; the protocol stays the same, because the text of every key is sent as UTF-8.
+
 `key = row × 12 + column`. Base layer, UA / EN:
 
 | row\col | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
