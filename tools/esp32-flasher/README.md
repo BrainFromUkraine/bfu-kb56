@@ -50,7 +50,7 @@ J2 pad 1 (3V3) stays unconnected: the keyboard is powered through J1.
 | `u` | Update through J1 (I2C) |
 | `f` | Program over SWD: erase, write, verify, run |
 | `i` | Identify the chip over SWD |
-| `k` | Check every key: switch and diode numbers, modifiers, bounce |
+| `k` | Check every key: switch and diode numbers ([map](../../docs/HARDWARE.md#switch-and-diode-map)), modifiers, bounce |
 | `t` | Type test: pressed keys appear in the Serial Monitor |
 | `s` | Scan the I2C bus |
 

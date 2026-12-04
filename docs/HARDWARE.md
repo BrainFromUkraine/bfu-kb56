@@ -103,6 +103,24 @@ the worst case it can always be re-flashed over SWD. See [PROTOCOL.md](PROTOCOL.
 The [ESP32-S3 flasher](../tools/esp32-flasher) does the whole update through J1 (command `u`): jump, erase,
 write, verify and start, in about 3 seconds.
 
+## Switch and diode map
+
+The key check of the [ESP32-S3 flasher](../tools/esp32-flasher) (command `k`) names every key by its switch and
+diode, for example `SW23 D23`. Use these maps to find them on the board.
+
+- Every key has the same number for its switch and its diode: SW*n* on the top, D*n* on the back.
+- Space has two switches, SW53 and SW57, which share diode D53.
+- The numbers printed next to the switches on the top are the switch numbers.
+- D57 is the UA layout LED.
+
+**Top (switches):**
+
+![Top of the board with switch numbers SW1 to SW57](img/bfu-kb56-map-top.png)
+
+**Back (diodes), seen from the back:**
+
+![Back of the board with diode numbers D1 to D56](img/bfu-kb56-map-bottom.png)
+
 ## Power consumption
 
 Design estimates at 3.3 V:
