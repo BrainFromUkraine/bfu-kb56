@@ -23,7 +23,8 @@ and `ʼ` included. No scan codes, no layout tables on the host.
   with F1–F12, Esc, Del, Tab, navigation keys and symbols.
 - **Other languages:** Ukrainian and English are one example. The layouts are plain tables in
   [`src/app/keymap.c`](src/app/keymap.c), and every key can send any Unicode character as UTF-8, so the same board
-  and protocol work for other alphabets (Polish, German, Georgian and so on) with a different keymap and key caps.
+  and protocol work for other alphabets (Polish, German, Georgian and so on) with a different keymap and key caps
+  (see [Key map](docs/PROTOCOL.md#8-key-map) for what to change).
 - **Host-friendly I2C protocol:** a 16-event FIFO, 8 bytes per event with final UTF-8 text and modifier state,
   an active-low INT line; an event leaves the queue only after all 8 of its bytes were sent, and a full queue is
   flagged in `STATUS`.

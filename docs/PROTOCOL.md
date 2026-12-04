@@ -139,7 +139,8 @@ Examples:
 
 - Depth is **16 events**. When the queue is full, new events are dropped and bit 7 of `STATUS` is set.
 - INT is low while at least one event is queued (and `INT_EN = 1`). The host can wait for the falling edge of
-  INT instead of polling the bus.
+  INT instead of polling the bus. INT goes high again only when the queue is empty, so a host that waits for edges
+  must read until `COUNT` is 0 (or INT is high) before it waits for the next falling edge.
 - Reading from `0x10` returns events back to back: 8 bytes of the first, 8 bytes of the second, and so on.
   After the last queued event the keyboard returns zeros (`type = 0`).
 - An event is **removed from the queue only after the host has read all 8 of its bytes**. If a transaction is
@@ -200,8 +201,10 @@ sleep.
 
 ## 8. Key map
 
-These are the default Ukrainian / English layouts. Other languages only need different tables in
-`src/app/keymap.c`; the protocol stays the same, because the text of every key is sent as UTF-8.
+These are the default Ukrainian / English layouts. Other languages need different tables in `src/app/keymap.c`;
+the protocol stays the same, because the text of every key is sent as UTF-8. Caps Lock applies to the letters that
+`is_letter()` in the same file knows (Latin A–Z and Cyrillic), so extend it for letters outside these ranges
+(for example Polish ą or German ä).
 
 `key = row × 12 + column`. Base layer, UA / EN:
 
