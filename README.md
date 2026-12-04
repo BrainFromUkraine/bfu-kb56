@@ -102,6 +102,7 @@ void loop() {
   uint8_t n = 0;
   if (!readReg(0x04, n) || n == 0) return;       // COUNT
   if (n > 16) n = 16;                            // the queue holds at most 16 events
+                                                 // (bit 7 of STATUS, 0x03, is set if a full queue dropped events)
 
   for (uint8_t i = 0; i < n; i++) {              // one event (8 bytes) per read
     Wire.beginTransmission(KB_ADDR);

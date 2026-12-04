@@ -88,7 +88,7 @@ Each event is 8 bytes:
 | 0 | `type` | 1 = press, 2 = release, 3 = auto-repeat, 0 = empty (FIFO exhausted) |
 | 1 | `key` | Matrix position: `row × 12 + column` (0…59) |
 | 2 | `mods` | Modifiers held: bit 0 Shift, bit 1 Ctrl, bit 2 Alt, bit 3 Fn |
-| 3 | `state` | bit 0: UA layout, bit 1: Caps Lock (state **after** the event) |
+| 3 | `state` | bit 0: UA layout, bit 1: Caps Lock (state **after** the event; a release repeats the state of its press) |
 | 4–7 | `text` | The character in UTF-8, zero-padded (1–4 bytes) |
 
 If `byte4 == 0`, the key produces no text and `byte5` holds a **special code**:
@@ -126,8 +126,8 @@ Examples:
 - **Layout** is switched by the 🌐 key (key 51), event 0x20. In auto mode the UA LED shows the active layout.
 - **Auto-repeat** applies only to the most recently pressed key that produces text, arrows and F-keys. It
   generates type 3 events with the same content as the press. The layout, Caps and backlight keys do not repeat.
-- **Releases** (when `RELEASES = 1`) carry the same text as the press, even if Shift was released in between,
-  plus the current `mods`.
+- **Releases** (when `RELEASES = 1`) carry the same text and `state` as the press, even if Shift, the layout or
+  Caps Lock changed in between, plus the current `mods`.
 - Debounce is 5 ms (press and release). Space only: its release counts after 30 ms, because the long cap over its
   two parallel switches can rock open for a few ms while it is held (since firmware 1.1.1). Two Space taps less than
   30 ms apart therefore count as one.
@@ -152,24 +152,20 @@ Recommended host loop:
 
 ```c
 // 1) INT is LOW (or every 10–20 ms if INT is not connected)
-uint8_t n = read_reg(0x04);                 // COUNT
-if (n) {
-    uint8_t buf[16 * 8];
-    write(addr, (uint8_t[]){0x10}, 1);      // pointer to FIFO
-    read(addr, buf, n * 8);                 // n events in one transaction
-    for (int i = 0; i < n; i++) handle(&buf[i * 8]);
-}
+uint8_t n;
+if (!read_reg(0x04, &n) || n == 0) return;  // COUNT; skip on a bus error
+if (n > 16) n = 16;                         // the queue never holds more
+uint8_t buf[16 * 8];
+if (!write(addr, (uint8_t[]){0x10}, 1)) return;     // pointer to FIFO
+int got = read(addr, buf, n * 8);           // bytes actually received
+for (int i = 0; i < got / 8; i++)           // every complete event has left the queue: handle all of them
+    handle(&buf[i * 8]);                    // a partial event is sent again by the next read
+// if bit 7 of STATUS (0x03) is set, events were dropped because the queue was full
 ```
 
-Arduino (`Wire`):
-
-```cpp
-Wire.beginTransmission(0x5E); Wire.write(0x10); Wire.endTransmission(false);
-uint8_t got = Wire.requestFrom((uint8_t)0x5E, (uint8_t)(n * 8));   // got == n * 8 on success
-```
-
-The ESP32 `Wire` buffer is 128 bytes, exactly 16 events. On AVR boards (Uno, Nano) it is 32 bytes, so read at
-most 4 events per transaction and repeat until `COUNT` is 0.
+Arduino: with `Wire` on the ESP32, a failed read reports 0 bytes even if some events were already sent, so read
+one event (8 bytes) per transaction, as in the README example. That also fits the 32-byte `Wire` buffer of AVR
+boards (Uno, Nano). The ESP32 `Wire` buffer is 128 bytes, enough for a burst of all 16 events on a reliable bus.
 
 ## 6. Commands (register 0x20)
 
