@@ -1,7 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 BFU Electronics LTD -->
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 
-# BFU-KB56 I2C Protocol, version 1.1
+# BFU-KB56 I2C Protocol, version 1.2
 
 This document specifies how a host (ESP32, Raspberry Pi, any I2C master) talks to the BFU-KB56 keyboard.
 The constants used by the firmware live in [`src/app/protocol.h`](../src/app/protocol.h); this file is their
@@ -20,6 +20,7 @@ normative description.
 6. [Commands](#6-commands-register-0x20)
 7. [Power management](#7-power-management)
 8. [Key map](#8-key-map)
+9. [User key map](#9-user-key-map)
 
 ## 1. Physical layer
 
@@ -27,7 +28,7 @@ normative description.
 |---|---|
 | Bus | I2C Standard mode (100 kHz) and Fast mode (400 kHz) |
 | Address (7-bit) | **0x5E** with JP3 open (default), **0x5D** with JP3 bridged. Sampled once at power-up |
-| Clock stretching | Yes, short: a few µs per byte, up to ~60 µs on the first byte after a wake-up from Stop. The host must support it |
+| Clock stretching | Yes, short: a few µs per byte, up to ~60 µs on the first byte after a wake-up from Stop. The host must support it. Only while a user key map is being saved or erased, up to ~60 ms ([section 9](#9-user-key-map)) |
 | SDA/SCL pull-ups | 4.7 kΩ on the board, fed from 3.3 V through a Schottky diode (the lines idle at about 3.0 V), connected by default through 0 Ω resistors JP1/JP2 (remove to disconnect). Host pull-ups to 5 V are safe: they do not back-feed the keyboard's supply |
 | INT line | Open-drain, **active low**, 100 kΩ pull-up on the board. A host pull-up (`INPUT_PULLUP`) is harmless |
 | Connector J1 (JST SH, 1.0 mm) | 1 GND, 2 VCC, 3 SDA, 4 SCL, 5 INT |
@@ -46,8 +47,10 @@ A read always starts at the register set by the last write and auto-increments.
 Reading does not change the stored pointer: a second read without a new write starts at the same `REG` again.
 After reset the pointer is `0x00`.
 
-Two registers are exceptions: on `FIFO` (`0x10`) the pointer does not advance and every byte read comes from
-the event queue; on `COMMAND` (`0x20`) the pointer does not advance and the written bytes form one command.
+Three registers are exceptions: on `FIFO` (`0x10`) the pointer does not advance and every byte read comes from
+the event queue; on `COMMAND` (`0x20`) the pointer does not advance and the written bytes form one command;
+on `KM_DATA` (`0x32`) the pointer does not advance and the bytes stream through the key map
+([section 9](#9-user-key-map)).
 
 ## 3. Register map
 
@@ -55,7 +58,7 @@ the event queue; on `COMMAND` (`0x20`) the pointer does not advance and the writ
 |---|---|---|---|---|
 | 0x00 | `ID` | R | 0x4B | Device identifier (`'K'`) |
 | 0x01 | `VER_MAJOR` | R | 1 | Protocol version, major |
-| 0x02 | `VER_MINOR` | R | 1 | Protocol version, minor |
+| 0x02 | `VER_MINOR` | R | 2 | Protocol version, minor |
 | 0x03 | `STATUS` | R | 0x01 | bit 0: UA layout active, bit 1: Caps Lock, bit 7: **FIFO overflow** (cleared by a read that returns `STATUS`) |
 | 0x04 | `COUNT` | R | 0 | Number of events in the FIFO (0…16) |
 | 0x05 | `CONFIG` | R/W | 0x0D | See bits below. Only bits 0–4 are writable |
@@ -64,8 +67,12 @@ the event queue; on `COMMAND` (`0x20`) the pointer does not advance and the writ
 | 0x08 | `LANG` | R/W | 1 | 0 = EN, 1 = UA. A write switches the layout **without** generating an event |
 | 0x09 | `LED` | R/W | 0 | UA indicator LED: 0 = auto (on while UA is active), 1 = off, 2 = on. Other values are ignored |
 | 0x0A | `BACKLIGHT` | R/W | 0 | Backlight PWM duty, 0…255 (57 per-key LEDs, about 75 mA at 255 from 3.3 V, about 260 mA if JP4 feeds them from a 5 V VCC; Fn + sun: tap on/off, hold to dim or brighten) |
+| 0x0B | `KEYMAP` | R | — | bit 0: user key map active, bit 1: busy saving, bit 2: last save refused or failed ([section 9](#9-user-key-map)) |
 | 0x10 | `FIFO` | R | — | Event queue, 8 bytes per event |
 | 0x20 | `COMMAND` | W | — | Commands, see [section 6](#6-commands-register-0x20) |
+| 0x30 | `KM_LAYER` | R/W | 0 | Key map cursor: layer 0…5 |
+| 0x31 | `KM_POS` | R/W | 0 | Key map cursor: key 0…59 |
+| 0x32 | `KM_DATA` | R/W | — | Key map actions at the cursor, 4 bytes each, little-endian |
 
 Any other address reads as 0; writes to it are ignored.
 
@@ -178,8 +185,12 @@ and only after STOP.
 | 0x01 | no | Clear the FIFO |
 | 0x52 | `0xA5` | Software reset (all settings return to their defaults) |
 | 0xB0 | `0xA5` | Jump to the **ST system bootloader** (firmware update over I2C) |
+| 0x4B | no | Key map: copy the active key map into the edit buffer ([section 9](#9-user-key-map)) |
+| 0x53 | `0xA5` | Key map: check the edit buffer and save it to flash |
+| 0x44 | `0xA5` | Key map: erase the user key map, back to the built-in one |
 
-Settings are not stored in flash: after power-up or reset the host sets them again.
+Settings are not stored in flash: after power-up or reset the host sets them again. The user key map is the only
+thing the keyboard keeps in flash.
 
 ### Bootloader
 
@@ -201,10 +212,9 @@ sleep.
 
 ## 8. Key map
 
-These are the default Ukrainian / English layouts. Other languages need different tables in `src/app/keymap.c`;
-the protocol stays the same, because the text of every key is sent as UTF-8. Caps Lock applies to the letters that
-`is_letter()` in the same file knows (Latin A–Z and Cyrillic), so extend it for letters outside these ranges
-(for example Polish ą or German ä).
+These are the built-in Ukrainian / English layouts. Since firmware 1.2.0 any key except the fixed ones can type
+another character without rebuilding the firmware: see [section 9](#9-user-key-map), or use the web page of the
+ESP32-S3 flasher. The protocol stays the same for every language, because the text of every key is sent as UTF-8.
 
 `key = row × 12 + column`. Base layer, UA / EN:
 
@@ -230,3 +240,77 @@ Fn layer (identical for UA and EN):
 | 4 | Fn | F12 | Alt | Light | — | Space | — | — | — | Home | PgDn | End |
 
 Matrix positions 52, 54, 55 and 56 are not populated.
+
+## 9. User key map
+
+Since protocol 1.2 (firmware 1.2.0) the host can change what the keys type and save it in the keyboard. The
+[ESP32-S3 flasher](../tools/esp32-flasher) does this from a web page; this section is for your own tools.
+
+### Layers and actions
+
+A key map has six layers of 60 actions (one per key number), in this order:
+
+| Layer | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Used for | UA | UA + Shift | EN | EN + Shift | Fn | Fn + Shift |
+
+Layers 0 and 1 are active while `LANG` is 1 (UA LED on), layers 2 and 3 while it is 0. When they hold another
+language, the UA LED simply marks layers 0 and 1.
+
+Each action is a 32-bit value:
+
+| Value | Meaning |
+|---|---|
+| `0` | The key does nothing in this layer |
+| `0x000001`…`0x10FFFF`, except `0xD800`…`0xDFFF` | This Unicode character, sent as UTF-8. `0x08`, `0x09`, `0x0A`, `0x1B`, `0x7F` and `0x20` act as Backspace, Tab, Enter, Esc, Delete and Space |
+| `0x80000000` + code | A special code from [section 4](#4-event-format): `0x01`…`0x08` (arrows, Home, End, Page Up, Page Down) or `0x10`…`0x1B` (F1…F12) |
+| `0x20000000` | The UA apostrophe: `ʼ`, or `'` when `APOS_ASCII` is set |
+| + `0x10000000` | Only in layers 0, 2 and 4, added to a character: the key is a letter, so Caps Lock swaps it with the same key in the next layer (layer 1, 3 or 5). Ignored in the other layers |
+
+Other values are refused: modifiers and the layout, Caps Lock and backlight codes cannot be assigned.
+
+**Fixed keys:** Shift (36), Fn (48), Ctrl (49), Alt (50) and the language key (51, with Fn the backlight key;
+Fn + Shift is Caps Lock) keep their built-in actions in every layer, and so do the positions without a switch
+(52, 54, 55, 56). Values written for them are accepted and ignored.
+
+### Reading
+
+Write `[0x30, layer, key]` to set the cursor; the pointer then stands on `KM_DATA`. Each read from `KM_DATA`
+returns 4 bytes per action, little-endian, from the cursor on: after key 59 the cursor moves to key 0 of the next
+layer, so the whole map is one stream of 1440 bytes. Reads return the active key map (user or built-in), with the
+Caps Lock flag. A byte that the keyboard prepared but the host did not take is not counted, so a following read
+continues exactly where the previous one stopped. Past the last layer `KM_DATA` reads as 0.
+
+### Writing
+
+1. `[0x20, 0x4B]`: the edit buffer gets a copy of the active key map. The copy is made outside the I2C interrupt
+   and takes about 2 ms: read `KEYMAP` (`0x0B`) until bit 1 (busy) is 0 before you write.
+2. `[0x30, layer, key, a0, a1, a2, a3, b0, …]`: the actions go into the edit buffer from the cursor on. Typing does
+   not change yet. Several transfers can follow, each with its own cursor.
+3. `[0x20, 0x53, 0xA5]`: after STOP the keyboard checks every action, writes the buffer to flash and switches to
+   it. This takes about 60 ms. During that time the keys are not scanned, and if the host addresses the keyboard it
+   holds the clock low until it is done.
+4. Read `KEYMAP` (`0x0B`) until bit 1 (busy) is 0. Then bit 0 shows that the user key map is active. Bit 2 means the
+   save did not happen: if an action was refused, the previous key map stays active; if the flash write failed,
+   the built-in key map is active.
+
+`[0x20, 0x44, 0xA5]` erases the user key map; the built-in one is active again. While the busy bit is set, writes
+to `KM_DATA` and further key map commands are ignored.
+
+Example: make the EN `q` key type `ą`, `Ą` with Shift or Caps Lock:
+
+```
+20 4B                          copy the active key map
+(read 0x0B until bit 1 is 0)
+30 02 0C  05 01 00 10          layer 2 (EN), key 12: U+0105 + Caps Lock flag
+30 03 0C  04 01 00 00          layer 3 (EN + Shift), key 12: U+0104
+20 53 A5                       save
+(read 0x0B until bit 1 is 0)
+```
+
+### Storage
+
+The key map lives in the last 2 KB flash page (`0x08007800`) with a header and a CRC-32. At power-up the keyboard
+uses it only if the header, the CRC and every action are valid, otherwise the built-in key map. Firmware updates
+with the ESP32-S3 flasher of firmware 1.2.0 or later erase only pages 0…14 and keep the key map. Older flashers,
+and a full chip erase with other tools, remove it, and the keyboard returns to the built-in key map.

@@ -26,15 +26,19 @@
 #define UAKB_REG_LANG           0x08u   /* R/W 0 = EN, 1 = UA                         */
 #define UAKB_REG_LED            0x09u   /* R/W UAKB_LED_*                             */
 #define UAKB_REG_BACKLIGHT      0x0Au   /* R/W PWM duty 0..255                        */
+#define UAKB_REG_KEYMAP         0x0Bu   /* R   see UAKB_KM_*                          */
 #define UAKB_REG_FIFO           0x10u   /* R   8-byte events, read pops whole events  */
 #define UAKB_REG_COMMAND        0x20u   /* W   UAKB_CMD_*                             */
+#define UAKB_REG_KM_LAYER       0x30u   /* R/W keymap cursor: layer 0..5              */
+#define UAKB_REG_KM_POS         0x31u   /* R/W keymap cursor: key code 0..59          */
+#define UAKB_REG_KM_DATA        0x32u   /* R/W keymap actions, 4 bytes each, LE       */
 
 #define UAKB_ID                 0x4Bu   /* 'K' */
 #define UAKB_VERSION_MAJOR      1u
-#define UAKB_VERSION_MINOR      1u
+#define UAKB_VERSION_MINOR      2u
 
 /* Firmware release (VER_MAJOR/VER_MINOR above are the protocol version) */
-#define FW_VERSION              "1.1.1"
+#define FW_VERSION              "1.2.0"
 
 /* STATUS bits */
 #define UAKB_STATUS_LANG_UA     0x01u
@@ -52,6 +56,11 @@
 #define UAKB_REPEAT_DELAY_DEFAULT  50u  /* 500 ms */
 #define UAKB_REPEAT_RATE_DEFAULT    5u  /*  50 ms */
 
+/* KEYMAP bits */
+#define UAKB_KM_CUSTOM          0x01u   /* a user keymap is active                    */
+#define UAKB_KM_BUSY            0x02u   /* saving or erasing, keymap writes ignored   */
+#define UAKB_KM_ERROR           0x04u   /* the last save was refused or failed        */
+
 /* LED modes */
 #define UAKB_LED_AUTO           0u      /* on while the language is UA */
 #define UAKB_LED_OFF            1u
@@ -61,6 +70,9 @@
 #define UAKB_CMD_CLEAR_FIFO     0x01u
 #define UAKB_CMD_RESET          0x52u   /* + confirm */
 #define UAKB_CMD_BOOTLOADER     0xB0u   /* + confirm: jump to the ST system bootloader */
+#define UAKB_CMD_KM_EDIT        0x4Bu   /* copy the active keymap into the edit buffer */
+#define UAKB_CMD_KM_SAVE        0x53u   /* + confirm: save the edit buffer to flash    */
+#define UAKB_CMD_KM_DEFAULT     0x44u   /* + confirm: erase the user keymap            */
 #define UAKB_CMD_CONFIRM        0xA5u
 
 /* ---------------------------------------------------------------- events */

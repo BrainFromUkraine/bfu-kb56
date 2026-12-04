@@ -68,6 +68,10 @@ static const kact_t L_FN_S[UAKB_ROWS][UAKB_COLS] = {
     { MD(FN), F(12), MD(ALT), SP(LIGHT), 0, SPC, 0, 0, 0, SP(HOME), SP(PGDN), SP(END) },
 };
 
+static const kact_t (*const BUILTIN[KM_LAYERS])[UAKB_COLS] = { L_UA, L_UA_S, L_EN, L_EN_S, L_FN, L_FN_S };
+
+static const kact_t *s_custom;
+
 static bool is_letter(kact_t a)
 {
     if (!KA_IS_TEXT(a)) {
@@ -88,32 +92,109 @@ bool keymap_present(uint8_t pos)
     return L_UA[pos / UAKB_COLS][pos % UAKB_COLS] != KA_NONE;
 }
 
+bool keymap_fixed(uint8_t pos)
+{
+    return pos >= KEY_COUNT || !keymap_present(pos) || pos == POS_SHIFT || pos == POS_FN ||
+           pos == POS_CTRL || pos == POS_ALT || pos == POS_LANG;
+}
+
+static kact_t builtin_entry(uint8_t layer, uint8_t pos)
+{
+    const uint8_t r = pos / UAKB_COLS, c = pos % UAKB_COLS;
+    kact_t a = BUILTIN[layer][r][c];
+    if ((layer & 1u) == 0u) {
+        const kact_t hi = BUILTIN[layer + 1u][r][c];
+        if (is_letter(a) && is_letter(hi) && a != hi) {
+            a |= KA_CAPS_FLAG;
+        }
+    }
+    return a;
+}
+
+void keymap_use(const kact_t *custom)
+{
+    s_custom = custom;
+}
+
+bool keymap_is_custom(void)
+{
+    return s_custom != NULL;
+}
+
+kact_t keymap_entry(uint8_t layer, uint8_t pos)
+{
+    if (layer >= KM_LAYERS || pos >= KEY_COUNT) {
+        return KA_NONE;
+    }
+    const kact_t *custom = s_custom;
+    if (custom == NULL || keymap_fixed(pos)) {
+        return builtin_entry(layer, pos);
+    }
+    kact_t a = custom[layer * KEY_COUNT + pos];
+    if (layer & 1u) {
+        a &= ~KA_CAPS_FLAG;                     /* only base layers carry the flag */
+    }
+    return a;
+}
+
+bool keymap_action_allowed(kact_t a)
+{
+    a &= ~KA_CAPS_FLAG;
+    if (a == KA_NONE || a == KA_APOS) {
+        return true;
+    }
+    if (KA_IS_TEXT(a)) {
+        return a < 0xD800u || a > 0xDFFFu;      /* no UTF-16 surrogates */
+    }
+    if (a & ~(KA_SPECIAL_FLAG | 0xFFu)) {
+        return false;                           /* modifiers and unknown flags */
+    }
+    const uint32_t code = a & 0xFFu;
+    return (code >= UAKB_SP_UP && code <= UAKB_SP_PGDN) ||
+           (code >= UAKB_SP_F1 && code < UAKB_SP_F1 + 12u);
+}
+
+uint32_t keymap_crc32(const void *data, size_t len)
+{
+    const uint8_t *p = data;
+    uint32_t crc = 0xFFFFFFFFu;
+    while (len--) {
+        crc ^= *p++;
+        for (int k = 0; k < 8; k++) {
+            crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+        }
+    }
+    return ~crc;
+}
+
+bool keymap_image_valid(const keymap_image_t *img)
+{
+    if (img->magic != KM_MAGIC || img->version != KM_IMAGE_VERSION || img->entries != KM_ENTRIES ||
+        img->crc != keymap_crc32(img->act, sizeof(img->act))) {
+        return false;
+    }
+    for (unsigned i = 0; i < KM_ENTRIES; i++) {
+        if (!keymap_fixed((uint8_t)(i % KEY_COUNT)) && !keymap_action_allowed(img->act[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
 kact_t keymap_resolve(uint8_t pos, bool lang_ua, bool shift, bool fn, bool caps, bool apos_ascii)
 {
     if (pos >= KEY_COUNT) {
         return KA_NONE;
     }
-    const uint8_t r = pos / UAKB_COLS, c = pos % UAKB_COLS;
-    const kact_t (*base)[UAKB_COLS];
-    const kact_t (*shifted)[UAKB_COLS];
+    const uint8_t base = fn ? KM_LAYER_FN : (lang_ua ? KM_LAYER_UA : KM_LAYER_EN);
+    const kact_t lo = keymap_entry(base, pos);
+    const kact_t hi = keymap_entry((uint8_t)(base + 1u), pos);
 
-    if (fn) {
-        base = L_FN;
-        shifted = L_FN_S;
-    } else if (lang_ua) {
-        base = L_UA;
-        shifted = L_UA_S;
-    } else {
-        base = L_EN;
-        shifted = L_EN_S;
-    }
-
-    const kact_t lo = base[r][c], hi = shifted[r][c];
     bool use_shift = shift;
-    if (caps && is_letter(lo) && is_letter(hi) && lo != hi) {
+    if (caps && (lo & KA_CAPS_FLAG)) {
         use_shift = !use_shift;
     }
-    kact_t a = use_shift ? hi : lo;
+    kact_t a = (use_shift ? hi : lo) & ~KA_CAPS_FLAG;
     if (a == KA_APOS) {
         a = apos_ascii ? (kact_t)'\'' : 0x02BCu;
     }

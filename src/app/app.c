@@ -171,6 +171,65 @@ static void on_release(app_t *a, uint8_t pos)
     }
 }
 
+static void km_load_edit(app_t *a)
+{
+    for (unsigned i = 0; i < KM_ENTRIES; i++) {
+        a->km.act[i] = keymap_entry((uint8_t)(i / KEY_COUNT), (uint8_t)(i % KEY_COUNT));
+    }
+}
+
+static void km_status_custom(app_t *a)
+{
+    a->km_status = (uint8_t)((a->km_status & ~UAKB_KM_CUSTOM) | (keymap_is_custom() ? UAKB_KM_CUSTOM : 0u));
+}
+
+void app_keymap_attach(app_t *a, const keymap_image_t *img)
+{
+    keymap_use(img != NULL && keymap_image_valid(img) ? img->act : NULL);
+    km_status_custom(a);
+    km_load_edit(a);
+}
+
+void app_service(app_t *a)
+{
+    const km_request_t req = a->km_request;
+    if (req == KM_REQ_NONE) {
+        return;
+    }
+    if (req == KM_REQ_EDIT) {
+        km_load_edit(a);
+        a->km_layer = a->km_pos = a->km_byte = 0;
+        a->km_status &= (uint8_t)~UAKB_KM_BUSY;
+        a->km_request = KM_REQ_NONE;
+        return;
+    }
+    bool ok = false;
+    if (req == KM_REQ_SAVE) {
+        a->km.magic = KM_MAGIC;
+        a->km.version = KM_IMAGE_VERSION;
+        a->km.entries = KM_ENTRIES;
+        a->km.reserved = 0;
+        a->km.crc = keymap_crc32(a->km.act, sizeof(a->km.act));
+        if (keymap_image_valid(&a->km)) {
+            keymap_use(NULL);                   /* the old user keymap lives in the page being erased */
+            const keymap_image_t *st = app_keymap_write(&a->km);
+            ok = st != NULL && memcmp(st, &a->km, sizeof(a->km)) == 0 && keymap_image_valid(st);
+            if (ok) {
+                keymap_use(st->act);
+            }
+        }
+        /* refused before writing: the active keymap is unchanged */
+    } else {
+        keymap_use(NULL);
+        ok = app_keymap_erase();
+    }
+    km_status_custom(a);
+    km_load_edit(a);
+    a->km_layer = a->km_pos = a->km_byte = 0;
+    a->km_status = (uint8_t)((a->km_status & ~(UAKB_KM_BUSY | UAKB_KM_ERROR)) | (ok ? 0u : UAKB_KM_ERROR));
+    a->km_request = KM_REQ_NONE;
+}
+
 void app_init(app_t *a)
 {
     memset(a, 0, sizeof(*a));
@@ -185,6 +244,8 @@ void app_init(app_t *a)
     a->bl_level = BL_LEVEL_DEFAULT;
     a->bl_dir = -1;                     /* first hold while on dims; a hold from off always brightens */
     a->bl_hold_pos = -1;
+    km_status_custom(a);
+    km_load_edit(a);
 }
 
 /* Hold of the backlight key: after BL_HOLD_MS the brightness moves one level every BL_STEP_MS
@@ -325,6 +386,9 @@ static uint8_t reg_read(app_t *a, uint8_t addr)
     case UAKB_REG_LANG:         return a->lang_ua ? 1u : 0u;
     case UAKB_REG_LED:          return a->led_mode;
     case UAKB_REG_BACKLIGHT:    return a->backlight;
+    case UAKB_REG_KEYMAP:       return a->km_status;
+    case UAKB_REG_KM_LAYER:     return a->km_layer;
+    case UAKB_REG_KM_POS:       return a->km_pos;
     default:                    return 0;
     }
 }
@@ -343,8 +407,70 @@ static void reg_write(app_t *a, uint8_t addr, uint8_t v)
             a->bl_level = level_of(v);      /* the key continues from what the host set */
         }
         break;
+    case UAKB_REG_KM_LAYER:     a->km_layer = v; a->km_byte = 0; break;
+    case UAKB_REG_KM_POS:       a->km_pos = v; a->km_byte = 0; break;
     default:                    break;          /* read-only or unused */
     }
+}
+
+/* KM_DATA cursor: 4 bytes per action, then the next key, then the next layer.
+ * Returns the entry index, or -1 once past the last layer or with a bad cursor. */
+static int km_index(const app_t *a)
+{
+    if (a->km_layer >= KM_LAYERS || a->km_pos >= KEY_COUNT) {
+        return -1;
+    }
+    return a->km_layer * (int)KEY_COUNT + a->km_pos;
+}
+
+static void km_retreat(app_t *a)
+{
+    if (a->km_byte > 0u) {
+        a->km_byte--;
+        return;
+    }
+    a->km_byte = 3;
+    if (a->km_pos > 0u) {
+        a->km_pos--;
+    } else {
+        a->km_pos = KEY_COUNT - 1u;
+        a->km_layer--;
+    }
+}
+
+static void km_advance(app_t *a)
+{
+    if (++a->km_byte < 4u) {
+        return;
+    }
+    a->km_byte = 0;
+    if (++a->km_pos >= KEY_COUNT) {
+        a->km_pos = 0;
+        a->km_layer++;
+    }
+}
+
+static void km_data_write(app_t *a, uint8_t b)
+{
+    const int i = km_index(a);
+    if (i < 0 || (a->km_status & UAKB_KM_BUSY)) {
+        return;
+    }
+    const unsigned sh = 8u * a->km_byte;
+    a->km.act[i] = (a->km.act[i] & ~(0xFFu << sh)) | ((kact_t)b << sh);
+    km_advance(a);
+}
+
+static uint8_t km_data_read(app_t *a)
+{
+    const int i = km_index(a);
+    if (i < 0) {
+        return 0;
+    }
+    const uint8_t v = (uint8_t)(keymap_entry(a->km_layer, a->km_pos) >> (8u * a->km_byte));
+    km_advance(a);
+    a->rd_last_moved_km = true;
+    return v;
 }
 
 void app_i2c_write_begin(app_t *a)
@@ -366,6 +492,10 @@ void app_i2c_write_byte(app_t *a, uint8_t b)
         }
         return;
     }
+    if (a->ptr == UAKB_REG_KM_DATA) {
+        km_data_write(a, b);
+        return;
+    }
     reg_write(a, a->ptr, b);
     if (a->ptr != UAKB_REG_FIFO) {
         a->ptr++;
@@ -382,6 +512,7 @@ void app_i2c_read_begin(app_t *a)
     a->rd_snapshot = fifo_count(&a->fifo);
     a->rd_regs_loaded = 0;
     a->rd_status_at = 0;
+    a->rd_last_moved_km = false;
 }
 
 uint8_t app_i2c_read_byte(app_t *a)
@@ -397,6 +528,10 @@ uint8_t app_i2c_read_byte(app_t *a)
         return v;
     }
     a->rd_last_was_fifo = false;
+    a->rd_last_moved_km = false;
+    if (a->rd_ptr == UAKB_REG_KM_DATA) {
+        return km_data_read(a);
+    }
     if (a->rd_regs_loaded < 255u) {
         a->rd_regs_loaded++;
     }
@@ -426,6 +561,9 @@ void app_i2c_end(app_t *a, bool was_read, uint8_t unsent)
         if (pops) {
             fifo_pop(&a->fifo, pops);
         }
+        if (unsent && a->rd_last_moved_km) {
+            km_retreat(a);                      /* the preloaded keymap byte was never sent */
+        }
         return;
     }
     if (a->ptr == UAKB_REG_COMMAND && a->cmd_len) {
@@ -434,6 +572,19 @@ void app_i2c_end(app_t *a, bool was_read, uint8_t unsent)
         case UAKB_CMD_CLEAR_FIFO: fifo_clear(&a->fifo); break;
         case UAKB_CMD_RESET:      if (confirmed) a->pending = PENDING_RESET; break;
         case UAKB_CMD_BOOTLOADER: if (confirmed) a->pending = PENDING_BOOTLOADER; break;
+        case UAKB_CMD_KM_EDIT:                  /* the copy runs in app_service: too long for the interrupt */
+            if (!(a->km_status & UAKB_KM_BUSY)) {
+                a->km_status |= UAKB_KM_BUSY;
+                a->km_request = KM_REQ_EDIT;
+            }
+            break;
+        case UAKB_CMD_KM_SAVE:
+        case UAKB_CMD_KM_DEFAULT:
+            if (confirmed && !(a->km_status & UAKB_KM_BUSY)) {
+                a->km_status |= UAKB_KM_BUSY;
+                a->km_request = a->cmd[0] == UAKB_CMD_KM_SAVE ? KM_REQ_SAVE : KM_REQ_DEFAULT;
+            }
+            break;
         default: break;
         }
         a->cmd_len = 0;

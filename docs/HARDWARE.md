@@ -131,7 +131,9 @@ I2C (ST AN4221 protocol). The bootloader lives in ROM and cannot be erased, so t
 the worst case it can always be re-flashed over SWD. See [PROTOCOL.md](PROTOCOL.md#bootloader).
 
 The [ESP32-S3 flasher](../tools/esp32-flasher) does the whole update through J1 (command `u`): jump, erase,
-write, verify and start, in about 3 seconds.
+write, verify and start, in about 3 seconds. It erases flash pages 0–14 only, so the saved layout in page 15
+(`0x08007800`) stays. A full chip erase with STM32CubeProgrammer or OpenOCD removes the layout; the keyboard then
+uses the built-in one.
 
 ## Switch and diode map
 

@@ -14,6 +14,31 @@
 void app_lock(void) {}
 void app_unlock(void) {}
 
+/* keymap storage stand-in for the flash page */
+static keymap_image_t fake_flash;
+static int fake_fail;                         /* 1 = write fails, 2 = write reports success but a bit is wrong */
+static int fake_writes;
+
+const keymap_image_t *app_keymap_write(const keymap_image_t *img)
+{
+    fake_writes++;
+    memset(&fake_flash, 0xFF, sizeof(fake_flash));
+    if (fake_fail == 1) {
+        return NULL;
+    }
+    memcpy(&fake_flash, img, sizeof(fake_flash));
+    if (fake_fail == 2) {
+        fake_flash.act[100] ^= 0x10u;
+    }
+    return &fake_flash;
+}
+
+bool app_keymap_erase(void)
+{
+    memset(&fake_flash, 0xFF, sizeof(fake_flash));
+    return true;
+}
+
 static int failures, checks;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
@@ -76,10 +101,16 @@ static void drain(void)
     while (read_event(ev)) {}
 }
 
-static void reset(void)
+static void reset_keep_keymap(void)
 {
     app_init(&A);
     now = 1000;
+}
+
+static void reset(void)
+{
+    keymap_use(NULL);
+    reset_keep_keymap();
 }
 
 /* --------------------------------------------------------------- expected layout */
@@ -140,19 +171,230 @@ static void check_text(const char *layer, int r, int c, uint64_t mods_keys, cons
     drain();
 }
 
-static void test_layers(void)
+static void check_layers(int keep_keymap)
 {
     const char *(*tables[])[12] = { UA_TXT, UA_S_TXT, EN_TXT, EN_S_TXT, FN_TXT };
     const char *names[] = { "UA", "UA+Shift", "EN", "EN+Shift", "Fn" };
     const uint64_t mods[] = { 0, K(3, 0), 0, K(3, 0), K(4, 0) };
     const int ua[] = { 1, 1, 0, 0, 1 };
     for (int L = 0; L < 5; L++) {
-        reset();
+        if (keep_keymap) reset_keep_keymap(); else reset();
         A.lang_ua = (uint8_t)ua[L];
         for (int r = 0; r < 5; r++)
             for (int c = 0; c < 12; c++)
                 if (tables[L][r][c]) check_text(names[L], r, c, mods[L], tables[L][r][c]);
     }
+}
+
+static void test_layers(void)
+{
+    check_layers(0);
+}
+
+/* ------------------------------------------------------------------- keymap */
+
+static void check_special(uint64_t keys, uint8_t code, const char *what);
+
+static void command(uint8_t code, int confirm)
+{
+    app_i2c_write_begin(&A);
+    app_i2c_write_byte(&A, UAKB_REG_COMMAND);
+    app_i2c_write_byte(&A, code);
+    if (confirm) app_i2c_write_byte(&A, UAKB_CMD_CONFIRM);
+    app_i2c_end(&A, false, 0);
+}
+
+/* write actions from (layer, pos) on, in one transaction, like the ESP32 web tool */
+static void km_write(uint8_t layer, uint8_t pos, const kact_t *acts, unsigned n)
+{
+    app_i2c_write_begin(&A);
+    app_i2c_write_byte(&A, UAKB_REG_KM_LAYER);
+    app_i2c_write_byte(&A, layer);
+    app_i2c_write_byte(&A, pos);
+    for (unsigned i = 0; i < n; i++)
+        for (unsigned b = 0; b < 4; b++) app_i2c_write_byte(&A, (uint8_t)(acts[i] >> (8 * b)));
+    app_i2c_end(&A, false, 0);
+}
+
+static void km_read(uint8_t layer, uint8_t pos, kact_t *acts, unsigned n)
+{
+    app_i2c_write_begin(&A);
+    app_i2c_write_byte(&A, UAKB_REG_KM_LAYER);
+    app_i2c_write_byte(&A, layer);
+    app_i2c_write_byte(&A, pos);
+    app_i2c_end(&A, false, 0);
+    app_i2c_read_begin(&A);
+    for (unsigned i = 0; i < n; i++) {
+        acts[i] = 0;
+        for (unsigned b = 0; b < 4; b++) acts[i] |= (kact_t)app_i2c_read_byte(&A) << (8 * b);
+    }
+    (void)app_i2c_read_byte(&A);              /* preloaded, not transmitted */
+    app_i2c_end(&A, true, 1);
+}
+
+static void edit(void)
+{
+    command(UAKB_CMD_KM_EDIT, 0);
+    CHECK(A.km_status & UAKB_KM_BUSY, "edit copy waits for the main loop");
+    app_service(&A);
+}
+
+static void save(void)
+{
+    command(UAKB_CMD_KM_SAVE, 1);
+    app_service(&A);
+}
+
+static void test_keymap_read(void)
+{
+    reset();
+    CHECK(read_reg(UAKB_REG_KEYMAP) == 0, "built-in keymap after reset");
+    static kact_t all[KM_ENTRIES];
+    km_read(0, 0, all, KM_ENTRIES);           /* whole keymap in one read, 1440 bytes */
+    int same = 1;
+    for (unsigned i = 0; i < KM_ENTRIES; i++)
+        if (all[i] != keymap_entry((uint8_t)(i / KEY_COUNT), (uint8_t)(i % KEY_COUNT))) same = 0;
+    CHECK(same, "full keymap read matches keymap_entry");
+    const unsigned q = UAKB_KEYCODE(1, 0);
+    CHECK(all[KM_LAYER_UA * KEY_COUNT + q] == (0x0439u | KA_CAPS_FLAG), "UA й carries the Caps flag");
+    CHECK(all[KM_LAYER_UA_SHIFT * KEY_COUNT + q] == 0x0419u, "UA+Shift Й, no flag in shifted layers");
+    CHECK(all[KM_LAYER_EN * KEY_COUNT + UAKB_KEYCODE(0, 1)] == '1', "digits have no Caps flag");
+    CHECK(all[KM_LAYER_FN * KEY_COUNT + UAKB_KEYCODE(1, 6)] == (0x0491u | KA_CAPS_FLAG), "Fn ґ is a letter");
+    CHECK(all[KM_LAYER_EN * KEY_COUNT + POS_SHIFT] == KA_MOD(UAKB_MOD_SHIFT), "Shift position");
+    CHECK(all[KM_LAYER_UA * KEY_COUNT + UAKB_KEYCODE(4, 4)] == KA_NONE, "no switch at r4 c4");
+    CHECK(read_reg(UAKB_REG_KM_LAYER) == 6 && read_reg(UAKB_REG_KM_POS) == 0, "cursor ran past the last layer");
+
+    kact_t two[2];
+    km_read(0, 59, two, 2);                   /* cursor wraps to the next layer */
+    CHECK(two[0] == keymap_entry(0, 59) && two[1] == keymap_entry(1, 0), "read wraps from key 59 to the next layer");
+    km_read(9, 0, two, 1);
+    CHECK(two[0] == 0, "bad layer reads 0");
+
+    /* a second read without setting the cursor continues where the first one stopped */
+    kact_t one[1];
+    km_read(2, 10, one, 1);
+    app_i2c_read_begin(&A);
+    kact_t next = 0;
+    for (unsigned b = 0; b < 4; b++) next |= (kact_t)app_i2c_read_byte(&A) << (8 * b);
+    (void)app_i2c_read_byte(&A);
+    app_i2c_end(&A, true, 1);
+    CHECK(one[0] == keymap_entry(2, 10) && next == keymap_entry(2, 11), "reads continue byte-exact");
+}
+
+static void test_keymap_save(void)
+{
+    reset();
+    fake_fail = 0;
+    edit();
+    /* EN q -> ą / Ą (Polish), Caps flag set by the host; EN w -> F5; UA ' -> nothing */
+    const kact_t q[1] = { 0x0105u | KA_CAPS_FLAG }, Q[1] = { 0x0104u };
+    const kact_t w[1] = { KA_SPECIAL(UAKB_SP_F1 + 4) }, none[1] = { KA_NONE };
+    km_write(KM_LAYER_EN, UAKB_KEYCODE(1, 0), q, 1);
+    km_write(KM_LAYER_EN_SHIFT, UAKB_KEYCODE(1, 0), Q, 1);
+    km_write(KM_LAYER_EN, UAKB_KEYCODE(1, 1), w, 1);
+    km_write(KM_LAYER_UA, UAKB_KEYCODE(0, 0), none, 1);
+    /* fixed positions: accepted on the wire, ignored by the keyboard */
+    const kact_t x[1] = { 'x' };
+    km_write(KM_LAYER_EN, POS_SHIFT, x, 1);
+    km_write(KM_LAYER_UA, POS_LANG, x, 1);
+    CHECK(keymap_entry(KM_LAYER_EN, UAKB_KEYCODE(1, 0)) == ('q' | KA_CAPS_FLAG), "edits do not apply before save");
+    command(UAKB_CMD_KM_SAVE, 0);
+    CHECK(A.km_request == KM_REQ_NONE, "save needs the confirm byte");
+    save();
+    CHECK(read_reg(UAKB_REG_KEYMAP) == UAKB_KM_CUSTOM, "saved: user keymap active, no error");
+    CHECK(fake_writes == 1 && keymap_image_valid(&fake_flash), "one valid image written");
+
+    reset_keep_keymap();
+    A.lang_ua = 0;
+    check_text("EN user", 1, 0, 0, "ą");
+    check_text("EN user", 1, 0, K(3, 0), "Ą");
+    check_text("EN user", 2, 0, 0, "a");                  /* untouched keys keep the built-in */
+    check_special(K(1, 1), UAKB_SP_F1 + 4, "EN w -> F5");
+    check_text("EN user", 1, 2, K(3, 0), "E");            /* Shift still works */
+    A.caps = 1;
+    check_text("EN user caps", 1, 0, 0, "Ą");
+    check_text("EN user caps", 1, 0, K(3, 0), "ą");
+    A.caps = 0;
+    tap(K(4, 3));                                         /* language key still switches */
+    CHECK(A.lang_ua == 1, "language key is fixed");
+    drain();
+    tap(K(0, 0));
+    uint8_t ev[8];
+    CHECK(!read_event(ev), "UA apostrophe key now does nothing");
+
+    /* the stored image survives a restart */
+    keymap_use(NULL);
+    app_init(&A);
+    app_keymap_attach(&A, &fake_flash);
+    CHECK(read_reg(UAKB_REG_KEYMAP) == UAKB_KM_CUSTOM, "attach finds the stored keymap");
+    CHECK(keymap_entry(KM_LAYER_EN, UAKB_KEYCODE(1, 0)) == (0x0105u | KA_CAPS_FLAG), "attached keymap");
+    kact_t back[1];
+    km_read(KM_LAYER_EN, UAKB_KEYCODE(1, 0), back, 1);
+    CHECK(back[0] == (0x0105u | KA_CAPS_FLAG), "read back over I2C");
+
+    /* a corrupted page is ignored */
+    fake_flash.act[5] ^= 1u;
+    app_keymap_attach(&A, &fake_flash);
+    CHECK(read_reg(UAKB_REG_KEYMAP) == 0 && !keymap_is_custom(), "bad CRC: built-in keymap");
+    fake_flash.act[5] ^= 1u;
+    app_keymap_attach(&A, &fake_flash);
+    CHECK(keymap_is_custom(), "good again");
+
+    /* back to the built-in keymap */
+    command(UAKB_CMD_KM_DEFAULT, 1);
+    CHECK(read_reg(UAKB_REG_KEYMAP) & UAKB_KM_BUSY, "busy until the main loop runs");
+    app_service(&A);
+    CHECK(read_reg(UAKB_REG_KEYMAP) == 0 && fake_flash.magic == 0xFFFFFFFFu, "default: page erased");
+    check_layers(1);
+}
+
+static void test_keymap_refused(void)
+{
+    const kact_t bad[] = {
+        KA_MOD(UAKB_MOD_CTRL), KA_SPECIAL(UAKB_SP_LANG), KA_SPECIAL(UAKB_SP_CAPS), KA_SPECIAL(UAKB_SP_LIGHT),
+        KA_SPECIAL(0x09), KA_SPECIAL(UAKB_SP_F1 + 12), 0xD800u, 0xDFFFu, 0x110000u, 0x08000041u,
+    };
+    for (unsigned k = 0; k < sizeof(bad) / sizeof(bad[0]); k++) {
+        reset();
+        fake_writes = 0;
+        edit();
+        km_write(KM_LAYER_UA, UAKB_KEYCODE(2, 3), &bad[k], 1);
+        save();
+        CHECK(read_reg(UAKB_REG_KEYMAP) == UAKB_KM_ERROR && fake_writes == 0,
+              "action 0x%08x refused without touching flash", (unsigned)bad[k]);
+        CHECK(keymap_entry(KM_LAYER_UA, UAKB_KEYCODE(2, 3)) == (0x0430u | KA_CAPS_FLAG), "keymap unchanged");
+    }
+    const kact_t good[] = { 0x10FFFFu, 0x1F600u, KA_APOS, KA_SPECIAL(UAKB_SP_PGDN), KA_SPECIAL(UAKB_SP_F1 + 11), 0x1Bu };
+    for (unsigned k = 0; k < sizeof(good) / sizeof(good[0]); k++)
+        CHECK(keymap_action_allowed(good[k]), "action 0x%08x allowed", (unsigned)good[k]);
+
+    /* a failed flash write leaves the built-in keymap, never a half-written one */
+    reset();
+    edit();
+    save();
+    CHECK(keymap_is_custom(), "saved");
+    fake_fail = 1;
+    save();
+    fake_fail = 0;
+    CHECK(read_reg(UAKB_REG_KEYMAP) == UAKB_KM_ERROR && !keymap_is_custom(), "write failed: built-in, error set");
+    fake_fail = 2;
+    save();
+    fake_fail = 0;
+    CHECK(read_reg(UAKB_REG_KEYMAP) == UAKB_KM_ERROR && !keymap_is_custom(), "verify failed: built-in, error set");
+
+    /* writes are ignored while a save is waiting */
+    reset();
+    edit();
+    command(UAKB_CMD_KM_SAVE, 1);
+    const kact_t z[1] = { 'z' };
+    km_write(KM_LAYER_EN, UAKB_KEYCODE(1, 0), z, 1);
+    app_service(&A);
+    CHECK(keymap_entry(KM_LAYER_EN, UAKB_KEYCODE(1, 0)) == ('q' | KA_CAPS_FLAG), "write during busy ignored");
+    CHECK(read_reg(UAKB_REG_KEYMAP) == UAKB_KM_CUSTOM, "saved what was there before");
+
+    /* a user keymap equal to the built-in one types exactly the same */
+    check_layers(1);
+    keymap_use(NULL);
 }
 
 static void check_special(uint64_t keys, uint8_t code, const char *what)
@@ -618,6 +860,9 @@ int main(void)
     test_doc_examples();
     test_utf8();
     test_layers();
+    test_keymap_read();
+    test_keymap_save();
+    test_keymap_refused();
     test_specials();
     test_lang_caps_light();
     test_backlight_hold();

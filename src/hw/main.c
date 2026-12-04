@@ -75,6 +75,7 @@ int main(void)
 {
     gpio_clock_on();
     app_init(&g_app);
+    app_keymap_attach(&g_app, flash_keymap());
 
     matrix_init();
     led_init();
@@ -95,6 +96,9 @@ int main(void)
             int_pin_update();
             app_unlock();
             led_update();
+            if (g_app.km_request != KM_REQ_NONE && !i2c_slave_busy()) {
+                app_service(&g_app);
+            }
             handle_pending();
         }
         power_idle(g_ms);

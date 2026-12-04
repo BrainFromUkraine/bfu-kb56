@@ -25,6 +25,7 @@
 #define BL_STEP_MS      32u             /* 62 steps x 32 ms = full range in ~2 s */
 
 typedef enum { PENDING_NONE = 0, PENDING_RESET, PENDING_BOOTLOADER } pending_t;
+typedef enum { KM_REQ_NONE = 0, KM_REQ_EDIT, KM_REQ_SAVE, KM_REQ_DEFAULT } km_request_t;
 
 typedef struct {
     /* keyboard state */
@@ -66,9 +67,16 @@ typedef struct {
     uint8_t  rd_snapshot;               /* events available when the read started */
     uint8_t  rd_regs_loaded;            /* register bytes handed to the I2C peripheral */
     uint8_t  rd_status_at;              /* 1-based position of STATUS among them, 0 = none */
+    bool     rd_last_moved_km;          /* the last byte loaded advanced the keymap cursor */
     uint8_t  cmd[4];
     uint8_t  cmd_len;
     volatile pending_t pending;
+
+    /* keymap editing: the host fills the edit buffer over I2C, app_service() saves it */
+    keymap_image_t km;                  /* edit buffer, written to flash as it is */
+    uint8_t  km_layer, km_pos, km_byte; /* cursor for KM_DATA reads and writes */
+    volatile uint8_t km_status;         /* UAKB_KM_* */
+    volatile km_request_t km_request;
 
     fifo_t   fifo;
 } app_t;
@@ -80,7 +88,21 @@ void app_event_hook(const uint8_t ev[UAKB_EVENT_SIZE]);
 void app_lock(void);
 void app_unlock(void);
 
+/* Keymap storage, provided by the platform (flash page on the keyboard, RAM in host tests).
+ * write: erase, program and return the stored image, or NULL on failure.
+ * erase: remove the stored image; false on failure. */
+const keymap_image_t *app_keymap_write(const keymap_image_t *img);
+bool app_keymap_erase(void);
+
 void app_init(app_t *a);
+
+/* Use the stored keymap if img holds a valid one, else the built-in keymap. */
+void app_keymap_attach(app_t *a, const keymap_image_t *img);
+
+/* Main loop, outside any I2C transaction: carries out the keymap command the host sent (edit copy,
+ * save, erase). Copying takes ~2 ms, saving up to ~60 ms; returns at once when nothing is waiting.
+ * None of this runs in the I2C interrupt, so clock stretching stays short. */
+void app_service(app_t *a);
 
 /* Called every millisecond with the raw (un-debounced) matrix state. */
 void app_tick(app_t *a, uint64_t raw, uint32_t now_ms);

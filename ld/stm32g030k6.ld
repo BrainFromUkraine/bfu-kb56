@@ -1,9 +1,10 @@
 /* SPDX-FileCopyrightText: 2026 BFU Electronics LTD
  * SPDX-License-Identifier: Apache-2.0 */
-/* STM32G030K6: 32K flash, 8K RAM */
+/* STM32G030K6: 32K flash, 8K RAM.
+ * The last 2K page (0x08007800) holds the user keymap (src/hw/flash.c), not firmware. */
 MEMORY
 {
-  FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 32K
+  FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 30K
   RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 8K
 }
 

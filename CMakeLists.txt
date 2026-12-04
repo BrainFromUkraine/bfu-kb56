@@ -14,7 +14,7 @@ set(LDSCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/ld/stm32g030k6.ld)
 add_executable(${TARGET}.elf
   src/app/app.c src/app/keymap.c src/app/fifo.c src/app/utf8.c
   src/hw/main.c src/hw/startup.c src/hw/boot.c src/hw/i2c_slave.c src/hw/matrix.c
-  src/hw/led.c src/hw/power.c)
+  src/hw/led.c src/hw/power.c src/hw/flash.c)
 
 target_include_directories(${TARGET}.elf PRIVATE
   src/app src/hw third_party/cmsis_core/Include third_party/cmsis_device_g0/Include)

@@ -31,6 +31,9 @@ void     led_update(void);
 void     power_init(void);
 void     power_idle(uint32_t now);
 
+/* flash.c (also provides app_keymap_write / app_keymap_erase) */
+const keymap_image_t *flash_keymap(void);
+
 /* boot.c */
 void     boot_early_check(void);
 void     boot_enter_system_bootloader(void);

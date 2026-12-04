@@ -25,6 +25,7 @@ static bool may_stop(uint32_t now)
     return (g_app.config & UAKB_CFG_SLEEP)
         && g_app.backlight == 0                 /* PWM stops in Stop mode */
         && g_app.pending == PENDING_NONE
+        && g_app.km_request == KM_REQ_NONE
         && !app_busy(&g_app)
         && !i2c_slave_busy()
         && (uint32_t)(now - g_app.last_activity_ms) >= IDLE_BEFORE_STOP_MS;
