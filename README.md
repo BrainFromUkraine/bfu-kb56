@@ -23,10 +23,10 @@ and `ʼ` included. No scan codes, no layout tables on the host.
 - **56 keys**, 5 × 12 matrix with a diode per key: no ghosting, any combination of held keys is detected.
 - **Two layouts out of the box:** Ukrainian ЙЦУКЕН (with ґ, є, і, ї, ʼ, ₴) and English QWERTY, plus an Fn layer
   with F1–F12, Esc, Del, Tab, navigation keys and symbols.
-- **Other languages:** Ukrainian and English are one example. The layouts are plain tables in
-  [`src/app/keymap.c`](src/app/keymap.c), and every key can send any Unicode character as UTF-8, so the same board
-  and protocol work for other alphabets (Polish, German, Georgian and so on) with a different keymap and key caps
-  (see [Key map](docs/PROTOCOL.md#8-key-map) for what to change).
+- **Your own layout, from a phone:** the [ESP32-S3 flasher](tools/esp32-flasher) serves a web page where you click
+  a key and type what it should send, with and without Shift, then save it to the keyboard. Any Unicode character
+  works, so the same board serves other alphabets too (Polish, German, Georgian and so on); Ukrainian and English
+  are one example. Layouts can be shared as files and stay in the keyboard through firmware updates.
 - **Host-friendly I2C protocol:** a 16-event FIFO, 8 bytes per event with final UTF-8 text and modifier state,
   an active-low INT line; an event leaves the queue only after all 8 of its bytes were sent, and a full queue is
   flagged in `STATUS`.
@@ -40,7 +40,7 @@ and `ʼ` included. No scan codes, no layout tables on the host.
 - **Field-updatable:** if a newer firmware comes out, one I2C command switches to the STM32 ROM bootloader, so it
   can be installed through J1 with any ESP32-S3 board and the included [flasher sketch](tools/esp32-flasher).
   The bootloader lives in ROM, and SWD always remains as a fallback.
-- **Bare-metal firmware:** plain C11 on CMSIS, no HAL, ≈ 7 KB of flash.
+- **Bare-metal firmware:** plain C11 on CMSIS, no HAL, ≈ 9 KB of flash.
 
 ## The board
 
@@ -125,11 +125,26 @@ The full register map, event format and command set are in [docs/PROTOCOL.md](do
 Reading one event per transaction also fits the 32-byte `Wire` buffer of AVR boards. Burst reads of up to 16
 events are possible too, see the FIFO rules in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
+## Changing the layout
+
+Connect the keyboard to an ESP32-S3 board running the [flasher sketch](tools/esp32-flasher) (the same wiring as
+for updates). The board starts its own Wi-Fi network: connect a phone or computer to it and open
+`http://192.168.4.1`.
+
+1. Pick the layer (UA, EN or Fn) and click a key.
+2. Enter what it should type without and with Shift: any character, an arrow, Home/End, Page Up/Down or F1–F12.
+3. Press **Save to keyboard**. The keyboard types with the new layout at once and keeps it after power-off.
+
+**Export file** and **Import file** save and load a whole layout, **Factory layout** brings back the original
+one. Shift, Fn, Ctrl, Alt and the language key cannot be changed, so the keyboard always stays usable.
+The layout editor needs keyboard firmware 1.2.0 or later; the same page installs it. To change the layout from your
+own host, see [User key map](docs/PROTOCOL.md#9-user-key-map).
+
 ## Documentation
 
 | Document | Contents |
 |---|---|
-| [docs/PROTOCOL.md](docs/PROTOCOL.md) | I2C protocol v1.1: transactions, registers, event format, FIFO, commands, key map |
+| [docs/PROTOCOL.md](docs/PROTOCOL.md) | I2C protocol v1.2: transactions, registers, event format, FIFO, commands, key map |
 | [docs/HARDWARE.md](docs/HARDWARE.md) | Connector pinout, solder jumpers, wiring, SWD programming, power figures |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 
@@ -166,7 +181,8 @@ firmware version.
 
 [`tools/esp32-flasher`](tools/esp32-flasher) is an Arduino sketch for any ESP32-S3 board. It updates the keyboard
 through the J1 connector alone, over I2C, in about 3 seconds: connect J1 to GPIO 8, 9 and 7 as shown in its README,
-upload the sketch and send `u` in the Serial Monitor. It can also program a blank chip over the SWD pads and check every key.
+upload the sketch and send `u` in the Serial Monitor, or use **Firmware update** on its web page. Your saved layout
+stays. It can also program a blank chip over the SWD pads and check every key.
 See [its README](tools/esp32-flasher/README.md) for the wiring and commands.
 
 Each [release](https://github.com/BrainFromUkraine/bfu-kb56/releases/latest) includes the sketch with that

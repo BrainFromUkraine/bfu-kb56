@@ -3,9 +3,27 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/). The I2C protocol has its own version, reported by the
-`VER_MAJOR` / `VER_MINOR` registers: 1.0 in firmware 1.0.1, 1.1 from firmware 1.1.1.
+`VER_MAJOR` / `VER_MINOR` registers: 1.0 in firmware 1.0.1, 1.1 in firmware 1.1.1, 1.2 from firmware 1.2.0.
 
 ## [Unreleased]
+
+### Added
+
+- User key map: every key except Shift, Fn, Ctrl, Alt and the language key can type any Unicode character, an
+  arrow, Home, End, Page Up, Page Down or F1–F12, separately in each of the six layers (UA, EN and Fn, each with
+  and without Shift). The key map is saved in the last flash page with a CRC and survives power-off; a damaged or
+  missing one falls back to the built-in layout.
+- Caps Lock works for letters of any alphabet: each key of the key map says whether it is a letter.
+- Layout editor in the ESP32-S3 flasher: the board starts its own Wi-Fi network with a web page at
+  `http://192.168.4.1` to edit, save, export and import layouts, restore the factory layout and update the
+  firmware.
+
+### Changed
+
+- Protocol 1.2 (`VER_MINOR` = 2): new registers `KEYMAP` (0x0B), `KM_LAYER` (0x30), `KM_POS` (0x31) and
+  `KM_DATA` (0x32), and the key map commands 0x4B, 0x53 and 0x44. Hosts written for 1.0 and 1.1 keep working.
+- The ESP32-S3 flasher erases only the firmware pages, over I2C and over SWD, so a firmware update keeps the
+  saved layout.
 
 ## [1.1.1] - 2026-12-04
 
