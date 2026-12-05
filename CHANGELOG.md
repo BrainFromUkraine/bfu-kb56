@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-05
+
 ### Added
 
 - User key map: every key except Shift, Fn, Ctrl, Alt and the language key can type any Unicode character, an
@@ -15,8 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   missing one falls back to the built-in layout.
 - Caps Lock works for letters of any alphabet: each key of the key map says whether it is a letter.
 - Layout editor in the ESP32-S3 flasher: the board starts its own Wi-Fi network with a web page at
-  `http://192.168.4.1` to edit, save, export and import layouts, restore the factory layout and update the
-  firmware.
+  `http://192.168.4.1` to edit, save, export and import layouts, restore the factory layout, test every key live
+  and update the firmware.
 
 ### Changed
 
@@ -62,6 +64,7 @@ First public release: 5 × 12 matrix scan with 5 ms debounce, UA / EN / Fn layou
 16-event FIFO and INT line, auto-repeat, Caps Lock, UA LED, backlight PWM, Stop mode with key and I2C wake-up,
 and a command to jump to the ST system bootloader.
 
-[Unreleased]: ../../compare/v1.1.1...HEAD
+[Unreleased]: ../../compare/v1.2.0...HEAD
+[1.2.0]: ../../releases/tag/v1.2.0
 [1.1.1]: ../../releases/tag/v1.1.1
 [1.0.1]: ../../releases/tag/v1.0.1
